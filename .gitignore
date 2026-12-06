@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Jupyter / Notebooks
+.ipynb_checkpoints/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# DVC & MLflow
+.dvc/tmp/
+.dvc/cache/
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Data (raw & processed are tracked via DVC, not Git)
+data/raw/
+data/processed/
+data/external/
+data/interim/
+!data/**/.gitkeep
+
+# Generated test fixtures (created on the fly by tests/fixtures/generate_fixtures.py)
+tests/fixtures/generated/
+
+# Model weights & large binaries
+models/*.pt
+models/*.pth
+models/*.onnx
+models/*.ckpt
+models/*.bin
+*.tif
+*.tiff
+*.jp2
+*.parquet
+*.zip
+*.tar.gz

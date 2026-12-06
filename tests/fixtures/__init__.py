@@ -1,0 +1,1 @@
+"""Synthetic GeoTIFF fixture generator."""

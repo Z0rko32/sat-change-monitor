@@ -1,0 +1,10 @@
+{
+  "mode": "buildings",
+  "architecture": "dummy",
+  "encoder": "none",
+  "in_channels": 6,
+  "tile_size": 256,
+  "threshold": 0.5,
+  "normalization": "uint8_div255",
+  "weights_path": null
+}
