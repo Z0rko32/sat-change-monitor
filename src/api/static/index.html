@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sat Change Monitor — Демо-карта</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .sidebar {
+      width: 360px;
+      min-width: 320px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .header p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    label {
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    select, input[type="range"], button {
+      width: 100%;
+    }
+    select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 13px;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.primary:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .checkbox-row input { width: auto; }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .metric .k {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .metric .v {
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #map {
+      flex: 1;
+      height: 100vh;
+      background: #0b1120;
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="header">
+      <h1>Sat Change Monitor</h1>
+      <p>Мониторинг застройки и ландшафта «до / после»</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Демо-кейс и параметры</div>
+      <label>
+        Сцена (кейс)
+        <select id="caseSelect"></select>
+      </label>
+      <label>
+        Режим анализа
+        <select id="modeSelect">
+          <option value="">Авто (из манифеста)</option>
+          <option value="buildings">buildings (RGB, 0.5 м/px)</option>
+          <option value="landscape">landscape (Sentinel-2, 10 м/px)</option>
+        </select>
+      </label>
+      <label>
+        <div class="row-between">
+          <span>Порог вероятности</span>
+          <strong id="thresholdVal">0.50</strong>
+        </div>
+        <input id="thresholdInput" type="range" min="0.05" max="0.95" step="0.05" value="0.50" />
+      </label>
+      <button id="analyzeBtn" class="primary">Запустить анализ</button>
+      <div id="statusText" class="status">Загрузка списка кейсов...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Слои карты «До / После»</div>
+      <label class="checkbox-row">
+        <input id="toggleBefore" type="checkbox" checked />
+        Слой «До» (before)
+      </label>
+      <label class="checkbox-row">
+        <input id="toggleAfter" type="checkbox" checked />
+        Слой «После» (after)
+      </label>
+      <label>
+        <div class="row-between">
+          <span>Прозрачность «После»</span>
+          <strong id="opacityVal">100%</strong>
+        </div>
+        <input id="afterOpacity" type="range" min="0" max="1" step="0.05" value="1" />
+      </label>
+      <label class="checkbox-row">
+        <input id="toggleGeojson" type="checkbox" checked />
+        Полигоны изменений (GeoJSON)
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Отчёт (ChangeReport)</div>
+      <div id="reportMetrics" class="metrics-grid">
+        <div class="metric"><div class="k">Полигонов</div><div class="v">—</div></div>
+        <div class="metric"><div class="k">Площадь (м²)</div><div class="v">—</div></div>
+        <div class="metric"><div class="k">Площадь (га)</div><div class="v">—</div></div>
+        <div class="metric"><div class="k">Доля (%)</div><div class="v">—</div></div>
+      </div>
+    </div>
+  </aside>
+
+  <main id="map"></main>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const map = L.map("map", { zoomControl: true }).setView([30.0, -97.0], 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 20,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    let casesList = [];
+    let beforeOverlay = null;
+    let afterOverlay = null;
+    let geojsonLayer = null;
+
+    const caseSelect = document.getElementById("caseSelect");
+    const modeSelect = document.getElementById("modeSelect");
+    const thresholdInput = document.getElementById("thresholdInput");
+    const thresholdVal = document.getElementById("thresholdVal");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const statusText = document.getElementById("statusText");
+    const toggleBefore = document.getElementById("toggleBefore");
+    const toggleAfter = document.getElementById("toggleAfter");
+    const afterOpacity = document.getElementById("afterOpacity");
+    const opacityVal = document.getElementById("opacityVal");
+    const toggleGeojson = document.getElementById("toggleGeojson");
+    const reportMetrics = document.getElementById("reportMetrics");
+
+    thresholdInput.addEventListener("input", () => {
+      thresholdVal.textContent = Number(thresholdInput.value).toFixed(2);
+    });
+
+    afterOpacity.addEventListener("input", () => {
+      const val = Number(afterOpacity.value);
+      opacityVal.textContent = `${Math.round(val * 100)}%`;
+      if (afterOverlay) afterOverlay.setOpacity(val);
+    });
+
+    toggleBefore.addEventListener("change", () => {
+      if (!beforeOverlay) return;
+      if (toggleBefore.checked) beforeOverlay.addTo(map);
+      else map.removeLayer(beforeOverlay);
+    });
+
+    toggleAfter.addEventListener("change", () => {
+      if (!afterOverlay) return;
+      if (toggleAfter.checked) afterOverlay.addTo(map);
+      else map.removeLayer(afterOverlay);
+    });
+
+    toggleGeojson.addEventListener("change", () => {
+      if (!geojsonLayer) return;
+      if (toggleGeojson.checked) geojsonLayer.addTo(map);
+      else map.removeLayer(geojsonLayer);
+    });
+
+    function clearOverlays() {
+      if (beforeOverlay) { map.removeLayer(beforeOverlay); beforeOverlay = null; }
+      if (afterOverlay) { map.removeLayer(afterOverlay); afterOverlay = null; }
+      if (geojsonLayer) { map.removeLayer(geojsonLayer); geojsonLayer = null; }
+    }
+
+    function loadCaseOverlays(caseItem) {
+      clearOverlays();
+      if (!caseItem || !caseItem.bounds_wgs84) return;
+      const bounds = caseItem.bounds_wgs84;
+      const ts = Date.now();
+      beforeOverlay = L.imageOverlay(`/cases/${encodeURIComponent(caseItem.case_id)}/image/before?t=${ts}`, bounds, { opacity: 1.0 });
+      afterOverlay = L.imageOverlay(`/cases/${encodeURIComponent(caseItem.case_id)}/image/after?t=${ts}`, bounds, { opacity: Number(afterOpacity.value) });
+      if (toggleBefore.checked) beforeOverlay.addTo(map);
+      if (toggleAfter.checked) afterOverlay.addTo(map);
+      map.fitBounds(bounds, { padding: [30, 30] });
+    }
+
+    function renderReport(report) {
+      const items = [
+        ["Полигонов", report.polygons_count],
+        ["Площадь (м²)", report.changed_area_m2],
+        ["Площадь (га)", report.changed_area_ha],
+        ["Доля (%)", `${report.changed_ratio_pct}%`],
+        ["Всего (м²)", report.total_area_m2],
+        ["Облачность", `${report.cloud_pct}%`],
+        ["CRS площади", report.crs_area],
+        ["Режим", report.mode],
+      ];
+      if (report.mean_dnbr !== null && report.mean_dnbr !== undefined) {
+        items.push(["mean dNBR", report.mean_dnbr]);
+      }
+      if (report.mean_ndvi_diff !== null && report.mean_ndvi_diff !== undefined) {
+        items.push(["mean dNDVI", report.mean_ndvi_diff]);
+      }
+      if (report.mean_ndbi_diff !== null && report.mean_ndbi_diff !== undefined) {
+        items.push(["mean dNDBI", report.mean_ndbi_diff]);
+      }
+      reportMetrics.innerHTML = items
+        .map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`)
+        .join("");
+    }
+
+    async function runAnalyze() {
+      const caseId = caseSelect.value;
+      if (!caseId) return;
+      analyzeBtn.disabled = true;
+      statusText.textContent = `Выполняется анализ ${caseId}...`;
+      try {
+        const body = {
+          case_id: caseId,
+          threshold: Number(thresholdInput.value),
+        };
+        if (modeSelect.value) body.mode = modeSelect.value;
+
+        const resp = await fetch("/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!resp.ok) {
+          const err = await resp.json();
+          throw new Error(err.detail || "Ошибка анализа");
+        }
+        const data = await resp.json();
+        if (geojsonLayer) map.removeLayer(geojsonLayer);
+
+        geojsonLayer = L.geoJSON(data.geojson, {
+          style: {
+            color: "#ef4444",
+            weight: 2,
+            fillColor: "#f97316",
+            fillOpacity: 0.35,
+          },
+          onEachFeature: (feature, layer) => {
+            const p = feature.properties || {};
+            layer.bindPopup(
+              `<strong>${p.case_id || caseId}</strong><br/>` +
+              `Режим: ${p.mode || data.report.mode}<br/>` +
+              `Площадь: ${p.area_m2 ?? "—"} м² (${p.area_ha ?? "—"} га)`
+            );
+          },
+        });
+        if (toggleGeojson.checked) geojsonLayer.addTo(map);
+        if (data.bounds_wgs84) map.fitBounds(data.bounds_wgs84, { padding: [30, 30] });
+
+        renderReport(data.report);
+        statusText.textContent = `Готово: найдено полигонов — ${data.report.polygons_count}`;
+      } catch (e) {
+        statusText.textContent = `Ошибка: ${e.message}`;
+      } finally {
+        analyzeBtn.disabled = false;
+      }
+    }
+
+    caseSelect.addEventListener("change", () => {
+      const selected = casesList.find((c) => c.case_id === caseSelect.value);
+      loadCaseOverlays(selected);
+      runAnalyze();
+    });
+    analyzeBtn.addEventListener("click", runAnalyze);
+
+    async function init() {
+      const resp = await fetch("/cases");
+      const data = await resp.json();
+      casesList = data.cases || [];
+      if (casesList.length === 0) {
+        statusText.textContent = "Демо-кейсы не найдены.";
+        return;
+      }
+      caseSelect.innerHTML = casesList
+        .map((c) => `<option value="${c.case_id}">${c.case_id} [${c.track}, ${c.gsd_m} м/px]</option>`)
+        .join("");
+      loadCaseOverlays(casesList[0]);
+      await runAnalyze();
+    }
+
+    init().catch((err) => {
+      statusText.textContent = `Ошибка инициализации: ${err.message}`;
+    });
+  </script>
+</body>
+</html>
