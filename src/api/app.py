@@ -1,27 +1,34 @@
-"""FastAPI application stub with /health, /cases, and /analyze endpoints."""
+"""FastAPI service for satellite change monitoring (/health, /cases, /analyze, and Leaflet UI)."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 import rasterio
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from src.analytics.pipeline import analyze_change
+from src.api.inference import (
+    load_runtime_model_config,
+    predict_scene,
+    raster_bounds_wgs84,
+    render_geotiff_png,
+)
 from src.contracts import TrackMode, validate_manifest_df
-from src.model.infer import dummy_predict
 
 app = FastAPI(
     title="Satellite Change Monitor API",
-    version="0.1.0",
+    version="0.2.0",
     description="Monitoring building damage and landscape changes on bitemporal satellite imagery.",
 )
 
-# Configurable manifest path for demo cases (overridden in tests or via env/startup)
 DEFAULT_MANIFEST_PATH = Path("tests/fixtures/generated/manifest.csv")
+STATIC_INDEX_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 
 
 class AnalyzeRequest(BaseModel):
@@ -30,13 +37,43 @@ class AnalyzeRequest(BaseModel):
     threshold: float = Field(default=0.5, ge=0.0, le=1.0)
 
 
+def _resolve_manifest_path() -> Path:
+    if hasattr(app.state, "manifest_path") and app.state.manifest_path:
+        return Path(app.state.manifest_path)
+    env_path = os.getenv("SAT_MANIFEST_PATH", "").strip()
+    if env_path:
+        return Path(env_path)
+    if not DEFAULT_MANIFEST_PATH.exists():
+        from tests.fixtures.generate_fixtures import generate_synthetic_fixtures
+
+        generate_synthetic_fixtures(out_dir=DEFAULT_MANIFEST_PATH.parent, tile_size=64, seed=42)
+    return DEFAULT_MANIFEST_PATH
+
+
 def _load_cases_df() -> pd.DataFrame:
-    manifest_path = Path(app.state.manifest_path) if hasattr(app.state, "manifest_path") else DEFAULT_MANIFEST_PATH
+    manifest_path = _resolve_manifest_path()
     if not manifest_path.exists():
         return pd.DataFrame()
     df = pd.read_csv(manifest_path)
     validate_manifest_df(df)
     return df
+
+
+def _find_case_row(case_id: str) -> pd.Series:
+    df = _load_cases_df()
+    if df.empty:
+        raise HTTPException(status_code=404, detail="No demo cases manifest loaded")
+    matched = df[df["tile_id"] == case_id]
+    if matched.empty:
+        raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
+    return matched.iloc[0]
+
+
+@app.get("/", response_class=HTMLResponse)
+def index() -> HTMLResponse:
+    if not STATIC_INDEX_PATH.exists():
+        raise HTTPException(status_code=404, detail="Web UI template not found")
+    return HTMLResponse(content=STATIC_INDEX_PATH.read_text(encoding="utf-8"))
 
 
 @app.get("/health")
@@ -49,40 +86,51 @@ def list_cases() -> dict[str, Any]:
     df = _load_cases_df()
     if df.empty:
         return {"cases": []}
-    cases = [
-        {
-            "case_id": row["tile_id"],
-            "track": row["track"],
-            "scene_id": row["scene_id"],
-            "crs": row["crs"],
-            "gsd_m": float(row["gsd_m"]),
-            "cloud_pct": float(row["cloud_pct"]),
-        }
-        for _, row in df.iterrows()
-    ]
+    cases: list[dict[str, Any]] = []
+    for _, row in df.iterrows():
+        before_path = Path(row["before_path"])
+        bounds = raster_bounds_wgs84(before_path) if before_path.exists() else None
+        cases.append(
+            {
+                "case_id": row["tile_id"],
+                "track": row["track"],
+                "scene_id": row["scene_id"],
+                "crs": row["crs"],
+                "gsd_m": float(row["gsd_m"]),
+                "cloud_pct": float(row["cloud_pct"]),
+                "bounds_wgs84": bounds,
+            }
+        )
     return {"cases": cases}
+
+
+@app.get("/cases/{case_id}/image/{stage}")
+def get_case_image(case_id: str, stage: Literal["before", "after"]) -> Response:
+    row = _find_case_row(case_id)
+    tif_path = Path(row[f"{stage}_path"])
+    if not tif_path.exists():
+        raise HTTPException(status_code=404, detail=f"Raster for '{case_id}' ({stage}) not found")
+    mode: TrackMode = row["track"]
+    png_bytes = render_geotiff_png(tif_path, mode=mode)
+    return Response(content=png_bytes, media_type="image/png")
 
 
 @app.post("/analyze")
 def analyze(req: AnalyzeRequest) -> dict[str, Any]:
-    df = _load_cases_df()
-    if df.empty:
-        raise HTTPException(status_code=404, detail="No demo cases manifest loaded")
-
-    matched = df[df["tile_id"] == req.case_id]
-    if matched.empty:
-        raise HTTPException(status_code=404, detail=f"Case '{req.case_id}' not found")
-
-    row = matched.iloc[0]
+    row = _find_case_row(req.case_id)
     mode: TrackMode = req.mode or row["track"]
     before_path = Path(row["before_path"])
     after_path = Path(row["after_path"])
+
+    if not before_path.exists() or not after_path.exists():
+        raise HTTPException(status_code=404, detail=f"Raster files missing for '{req.case_id}'")
 
     with rasterio.open(before_path) as src_b, rasterio.open(after_path) as src_a:
         before_arr = src_b.read()
         after_arr = src_a.read()
 
-    prob_mask = dummy_predict(before_arr, after_arr, mode=mode)
+    config = load_runtime_model_config()
+    prob_mask = predict_scene(before_arr, after_arr, mode=mode, config=config)
     geojson, report = analyze_change(
         before_tif=before_path,
         after_tif=after_path,
@@ -95,4 +143,5 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
     return {
         "report": report.model_dump(),
         "geojson": geojson,
+        "bounds_wgs84": raster_bounds_wgs84(before_path),
     }
