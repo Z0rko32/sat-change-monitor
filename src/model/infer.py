@@ -121,11 +121,19 @@ def predict_tile(
     model, device = loaded
     b_norm = normalize_tile(before, cfg.normalization)
     a_norm = normalize_tile(after, cfg.normalization)
-    x = np.concatenate([b_norm, a_norm], axis=0)[np.newaxis, ...].astype(np.float32)
+    x = np.concatenate([b_norm, a_norm], axis=0).astype(np.float32)
 
+    # Pad spatial dims to a multiple of 32 (required by U-Net/ResNet encoder), then crop back
+    _, orig_h, orig_w = x.shape
+    pad_h = (32 - orig_h % 32) % 32
+    pad_w = (32 - orig_w % 32) % 32
+    if pad_h > 0 or pad_w > 0:
+        x = np.pad(x, ((0, 0), (0, pad_h), (0, pad_w)), mode="reflect")
+
+    x_batch = x[np.newaxis, ...]
     with torch.no_grad():
-        tensor = torch.from_numpy(x).to(device)
-        prob = torch.sigmoid(model(tensor))[0, 0].cpu().numpy()
+        tensor = torch.from_numpy(x_batch).to(device)
+        prob = torch.sigmoid(model(tensor))[0, 0, :orig_h, :orig_w].cpu().numpy()
     return np.clip(prob, 0.0, 1.0).astype(np.float32)
 
 
