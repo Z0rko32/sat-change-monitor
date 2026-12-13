@@ -1,0 +1,31 @@
+fetch:
+  raw_dir: data/raw
+  levir_repo: blanchon/LEVIR_CDPlus
+  levir_shards:
+    - data/train-00000-of-00005.parquet
+    - data/test-00000-of-00003.parquet
+  burn2scar_url: https://zenodo.org/api/records/24397115/files/sample.zip/content
+  copernicus_pairs:
+    - name: rhodes_fire_2023
+      bbox: [27.84, 36.07, 27.93, 36.14]
+      before_range: "2023-07-01/2023-07-16"
+      after_range: "2023-08-01/2023-08-25"
+      max_cloud_cover: 15
+    - name: maui_fire_2023
+      bbox: [-156.70, 20.85, -156.63, 20.91]
+      before_range: "2023-07-15/2023-08-06"
+      after_range: "2023-08-12/2023-09-05"
+      max_cloud_cover: 15
+
+tiling:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  manifest_path: data/processed/manifest.csv
+  tile_size: 256
+  overlap: 0.25
+  max_cloud_pct: 20.0
+  buildings_crs: EPSG:32614
+  buildings_gsd_m: 0.5
+  landscape_gsd_m: 10.0
+  max_levir_scenes: 60
+  max_burn2scar_tiles: 200
