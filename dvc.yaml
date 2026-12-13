@@ -1,0 +1,20 @@
+stages:
+  fetch:
+    cmd: python -m src.data.fetch --raw-dir ${fetch.raw_dir} --params params.yaml
+    deps:
+      - src/data/fetch.py
+    params:
+      - fetch
+    outs:
+      - data/raw/fetch_summary.json
+
+  tile:
+    cmd: python -m src.data.tiling --raw-dir ${tiling.raw_dir} --processed-dir ${tiling.processed_dir} --manifest ${tiling.manifest_path}
+    deps:
+      - src/data/tiling.py
+      - src/contracts.py
+      - data/raw/fetch_summary.json
+    params:
+      - tiling
+    outs:
+      - data/processed/manifest.csv
