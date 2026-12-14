@@ -218,6 +218,7 @@
   ></script>
   <script>
     const map = L.map("map", { zoomControl: true }).setView([30.0, -97.0], 12);
+    map.attributionControl.setPrefix(false);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 20,
       attribution: "&copy; OpenStreetMap contributors",
