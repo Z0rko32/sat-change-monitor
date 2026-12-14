@@ -1,0 +1,11 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sat-change-monitor-api
+    ports:
+      - "8000:8000"
+    environment:
+      - SAT_MANIFEST_PATH=/app/tests/fixtures/generated/manifest.csv
+    restart: unless-stopped
