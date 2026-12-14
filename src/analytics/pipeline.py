@@ -24,11 +24,13 @@ from src.contracts import ChangeReport, TrackMode, save_report_json
 
 _SCL_CLOUD_SHADOW_CODES = {3, 8, 9, 10}
 
+
 def _utm_crs_for_lonlat(lon: float, lat: float) -> CRS:
     zone = int((lon + 180.0) // 6.0) + 1
     zone = max(1, min(60, zone))
     epsg = 32600 + zone if lat >= 0 else 32700 + zone
     return CRS.from_epsg(epsg)
+
 
 def _morph_clean(binary: np.ndarray) -> np.ndarray:
     """Apply morphological opening and closing to suppress isolated noise and small gaps."""
@@ -51,12 +53,10 @@ def _morph_clean(binary: np.ndarray) -> np.ndarray:
             return mask
         padded = np.pad(mask, 1, mode="constant", constant_values=0)
         neighbors = (
-            padded[:-2, 1:-1]
-            + padded[2:, 1:-1]
-            + padded[1:-1, :-2]
-            + padded[1:-1, 2:]
+            padded[:-2, 1:-1] + padded[2:, 1:-1] + padded[1:-1, :-2] + padded[1:-1, 2:]
         )
         return np.where((mask == 1) & (neighbors >= 1), 1, 0).astype(np.uint8)
+
 
 def _filter_mask_and_seasonality(
     prob_mask: np.ndarray,
@@ -68,7 +68,9 @@ def _filter_mask_and_seasonality(
     scl_mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """Binarize probability map, mask clouds/shadows, and filter seasonal false positives."""
-    clean_prob = np.nan_to_num(prob_mask.astype(np.float32), nan=0.0, posinf=1.0, neginf=0.0)
+    clean_prob = np.nan_to_num(
+        prob_mask.astype(np.float32), nan=0.0, posinf=1.0, neginf=0.0
+    )
     binary = (clean_prob >= threshold).astype(np.uint8)
 
     if cloud_mask is not None and cloud_mask.shape == binary.shape:
@@ -78,7 +80,12 @@ def _filter_mask_and_seasonality(
         invalid_scl = np.isin(scl_mask, list(_SCL_CLOUD_SHADOW_CODES))
         binary = np.where(invalid_scl, 0, binary).astype(np.uint8)
 
-    if mode == "landscape" and before.shape[0] >= 6 and after.shape[0] >= 6 and np.any(binary == 1):
+    if (
+        mode == "landscape"
+        and before.shape[0] >= 6
+        and after.shape[0] >= 6
+        and np.any(binary == 1)
+    ):
         nbr_b = compute_nbr(before[3], before[5])
         nbr_a = compute_nbr(after[3], after[5])
         dnbr = compute_dnbr(nbr_b, nbr_a)
@@ -92,14 +99,18 @@ def _filter_mask_and_seasonality(
 
     return _morph_clean(binary)
 
+
 def _simplify_valid_geometry(geom: Any, tolerance: float = 0.0) -> Any:
     """Simplify geometry while preserving validity."""
     if geom.is_empty:
         return geom
-    simplified = geom.simplify(tolerance, preserve_topology=True) if tolerance > 0 else geom
+    simplified = (
+        geom.simplify(tolerance, preserve_topology=True) if tolerance > 0 else geom
+    )
     if not simplified.is_valid:
         simplified = simplified.buffer(0)
     return simplified
+
 
 def analyze_change(
     before_tif: str | Path,
@@ -139,7 +150,11 @@ def analyze_change(
     cy = (bounds.bottom + bounds.top) / 2.0
     center_lon, center_lat = to_wgs84.transform(cx, cy)
 
-    area_crs = src_crs_obj if src_crs_obj.is_projected else _utm_crs_for_lonlat(center_lon, center_lat)
+    area_crs = (
+        src_crs_obj
+        if src_crs_obj.is_projected
+        else _utm_crs_for_lonlat(center_lon, center_lat)
+    )
     to_area = (
         Transformer.from_crs(src_crs_obj, area_crs, always_xy=True)
         if src_crs_obj != area_crs
@@ -159,7 +174,9 @@ def analyze_change(
     features: list[dict[str, Any]] = []
     total_changed_m2 = 0.0
 
-    for geom_dict, value in shapes(binary, mask=binary == 1, transform=raster_transform):
+    for geom_dict, value in shapes(
+        binary, mask=binary == 1, transform=raster_transform
+    ):
         if int(value) != 1:
             continue
         geom = shape(geom_dict)
@@ -201,7 +218,9 @@ def analyze_change(
         )
 
     footprint = box(bounds.left, bounds.bottom, bounds.right, bounds.top)
-    footprint_area = shapely_transform(to_area.transform, footprint) if to_area else footprint
+    footprint_area = (
+        shapely_transform(to_area.transform, footprint) if to_area else footprint
+    )
     total_area_m2 = max(float(footprint_area.area), 1e-6)
 
     mean_ndvi_diff: float | None = None
@@ -237,7 +256,9 @@ def analyze_change(
         changed_area_m2=round(total_changed_m2, 2),
         changed_area_ha=round(total_changed_m2 / 10_000.0, 6),
         total_area_m2=round(total_area_m2, 2),
-        changed_ratio_pct=round(min(100.0, (total_changed_m2 / total_area_m2) * 100.0), 4),
+        changed_ratio_pct=round(
+            min(100.0, (total_changed_m2 / total_area_m2) * 100.0), 4
+        ),
         cloud_pct=clamped_cloud,
         mean_ndvi_diff=mean_ndvi_diff,
         mean_dnbr=mean_dnbr,
@@ -249,6 +270,7 @@ def analyze_change(
         save_report_json(report, report_path)
 
     return geojson, report
+
 
 def save_geojson(geojson: dict[str, Any], path: str | Path) -> Path:
     """Save GeoJSON FeatureCollection to disk."""

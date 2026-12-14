@@ -159,7 +159,9 @@ def _select_s2_six_bands(arr: np.ndarray) -> tuple[np.ndarray, np.ndarray | None
         # Sentinel-2 L1C 13-band order (e.g. burn2scar): B01..B08,B8A,B09,B10,B11,B12
         idx = [1, 2, 3, 7, 11, 12]
         return arr[idx].astype(np.uint16), None
-    raise ValueError(f"Unsupported Sentinel-2 band count: {c} (expected 6, 7, 12, or >=13)")
+    raise ValueError(
+        f"Unsupported Sentinel-2 band count: {c} (expected 6, 7, 12, or >=13)"
+    )
 
 
 def tile_bitemporal_scene(
@@ -181,7 +183,9 @@ def tile_bitemporal_scene(
 ) -> list[dict[str, Any]]:
     """Tile a single aligned bitemporal scene (CHW) into GeoTIFF tiles and manifest rows."""
     if before.shape != after.shape:
-        raise ValueError(f"Scene {scene_id}: before {before.shape} != after {after.shape}")
+        raise ValueError(
+            f"Scene {scene_id}: before {before.shape} != after {after.shape}"
+        )
     if before.ndim != 3:
         raise ValueError(f"Scene {scene_id}: expected CHW 3D array, got {before.shape}")
 
@@ -202,7 +206,9 @@ def tile_bitemporal_scene(
 
             # Skip mostly nodata tiles for real satellite imagery
             if track == "landscape":
-                nodata_ratio = float(np.mean((b_tile.sum(axis=0) == 0) | (a_tile.sum(axis=0) == 0)))
+                nodata_ratio = float(
+                    np.mean((b_tile.sum(axis=0) == 0) | (a_tile.sum(axis=0) == 0))
+                )
                 if nodata_ratio > 0.5:
                     continue
 
@@ -280,11 +286,19 @@ def tile_levir_cdplus(
         pf = pq.ParquetFile(pq_path)
         col_names = pf.schema_arrow.names
 
-        before_col = next((c for c in ("image1", "before", "A", "img1") if c in col_names), None)
-        after_col = next((c for c in ("image2", "after", "B", "img2") if c in col_names), None)
-        mask_col = next((c for c in ("label", "mask", "L", "change_mask") if c in col_names), None)
+        before_col = next(
+            (c for c in ("image1", "before", "A", "img1") if c in col_names), None
+        )
+        after_col = next(
+            (c for c in ("image2", "after", "B", "img2") if c in col_names), None
+        )
+        mask_col = next(
+            (c for c in ("label", "mask", "L", "change_mask") if c in col_names), None
+        )
         if not before_col or not after_col:
-            raise ValueError(f"Cannot detect before/after image columns in {pq_path}: {col_names}")
+            raise ValueError(
+                f"Cannot detect before/after image columns in {pq_path}: {col_names}"
+            )
 
         read_cols = [before_col, after_col] + ([mask_col] if mask_col else [])
         for batch in pf.iter_batches(batch_size=8, columns=read_cols):
@@ -292,7 +306,9 @@ def tile_levir_cdplus(
             batch_len = len(table_dict[before_col])
             for i in range(batch_len):
                 if max_scenes is not None and scene_counter >= max_scenes:
-                    print(f"[tile] Reached max_levir_scenes={max_scenes}, stopping LEVIR tiling.")
+                    print(
+                        f"[tile] Reached max_levir_scenes={max_scenes}, stopping LEVIR tiling."
+                    )
                     return rows
 
                 before_arr = _decode_image_field(table_dict[before_col][i], mode="RGB")
@@ -434,7 +450,11 @@ def tile_burn2scar(
             break
 
         img_path = dataset_root / str(rec["image_path"])
-        mask_src_path = dataset_root / str(rec["mask_path"]) if pd.notna(rec.get("mask_path")) else None
+        mask_src_path = (
+            dataset_root / str(rec["mask_path"])
+            if pd.notna(rec.get("mask_path"))
+            else None
+        )
         if not img_path.exists():
             continue
 
@@ -464,7 +484,9 @@ def tile_burn2scar(
                 continue
 
             fire_id = str(rec.get("fire_id", f"fire_{idx_row:04d}"))
-            ts_clean = str(rec.get("ts", str(idx_row))).replace(":", "-").replace("/", "_")
+            ts_clean = (
+                str(rec.get("ts", str(idx_row))).replace(":", "-").replace("/", "_")
+            )
             scene_id = f"b2s_{fire_id}"
             tile_id = f"landscape_{scene_id}_{ts_clean}"
             if tile_id in seen_ids:
@@ -501,7 +523,9 @@ def tile_burn2scar(
         except Exception as exc:  # noqa: BLE001
             print(f"[tile] WARNING: skipped burn2scar row {idx_row}: {exc}")
 
-    print(f"[tile] burn2scar -> {len(rows)} tiles (filtered cloud_pct <= {max_cloud_pct}%).")
+    print(
+        f"[tile] burn2scar -> {len(rows)} tiles (filtered cloud_pct <= {max_cloud_pct}%)."
+    )
     return rows
 
 
@@ -522,7 +546,9 @@ def build_manifest(
     raw_root = Path(raw_dir)
     proc_root = Path(processed_dir)
     tiles_dir = proc_root / "tiles"
-    out_manifest = Path(manifest_path) if manifest_path else (proc_root / "manifest.csv")
+    out_manifest = (
+        Path(manifest_path) if manifest_path else (proc_root / "manifest.csv")
+    )
     out_manifest.parent.mkdir(parents=True, exist_ok=True)
 
     rows: list[dict[str, Any]] = []
@@ -569,21 +595,31 @@ def build_manifest(
     validate_manifest_df(df)
     df.to_csv(out_manifest, index=False)
     validated = validate_manifest_csv(out_manifest)
-    print(f"[tile] Wrote validated manifest with {len(validated)} tiles -> {out_manifest}")
+    print(
+        f"[tile] Wrote validated manifest with {len(validated)} tiles -> {out_manifest}"
+    )
     return out_manifest
 
 
 def main() -> None:
     cfg = load_tiling_params("params.yaml")
-    parser = argparse.ArgumentParser(description="Tile raw satellite scenes and build manifest.csv")
+    parser = argparse.ArgumentParser(
+        description="Tile raw satellite scenes and build manifest.csv"
+    )
     parser.add_argument("--raw-dir", default=cfg["raw_dir"])
     parser.add_argument("--processed-dir", default=cfg["processed_dir"])
     parser.add_argument("--manifest", default=cfg["manifest_path"])
     parser.add_argument("--tile-size", type=int, default=int(cfg["tile_size"]))
     parser.add_argument("--overlap", type=float, default=float(cfg["overlap"]))
-    parser.add_argument("--max-cloud-pct", type=float, default=float(cfg["max_cloud_pct"]))
-    parser.add_argument("--max-levir-scenes", type=int, default=int(cfg["max_levir_scenes"]))
-    parser.add_argument("--max-burn2scar-tiles", type=int, default=int(cfg["max_burn2scar_tiles"]))
+    parser.add_argument(
+        "--max-cloud-pct", type=float, default=float(cfg["max_cloud_pct"])
+    )
+    parser.add_argument(
+        "--max-levir-scenes", type=int, default=int(cfg["max_levir_scenes"])
+    )
+    parser.add_argument(
+        "--max-burn2scar-tiles", type=int, default=int(cfg["max_burn2scar_tiles"])
+    )
     args = parser.parse_args()
 
     build_manifest(

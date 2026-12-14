@@ -17,7 +17,9 @@ from src.data.tiling import tile_windows
 from src.model import infer as model_infer
 
 
-def load_runtime_model_config(config_path: Path = Path("models/config.json")) -> ModelConfig | None:
+def load_runtime_model_config(
+    config_path: Path = Path("models/config.json"),
+) -> ModelConfig | None:
     """Load model configuration if present on disk."""
     if not config_path.exists():
         return None
@@ -50,7 +52,9 @@ def predict_scene(
 ) -> np.ndarray:
     """Run tiled change-detection inference across a full CHW scene with overlap averaging."""
     if before.shape != after.shape:
-        raise ValueError(f"Shape mismatch: before={before.shape} vs after={after.shape}")
+        raise ValueError(
+            f"Shape mismatch: before={before.shape} vs after={after.shape}"
+        )
     if before.ndim != 3:
         raise ValueError(f"Expected CHW 3D arrays, got shape {before.shape}")
 
@@ -144,7 +148,9 @@ def render_geotiff_png(tif_path: str | Path, mode: TrackMode) -> bytes:
         if data.dtype == np.uint8:
             rgb_chw = data[:3]
         else:
-            rgb_chw = np.stack([_stretch_channel_to_uint8(data[i]) for i in range(3)], axis=0)
+            rgb_chw = np.stack(
+                [_stretch_channel_to_uint8(data[i]) for i in range(3)], axis=0
+            )
     else:
         gray = data[0] if data.dtype == np.uint8 else _stretch_channel_to_uint8(data[0])
         rgb_chw = np.stack([gray, gray, gray], axis=0)

@@ -26,7 +26,9 @@ def dummy_predict(
     """
     _ = config
     if before.shape != after.shape:
-        raise ValueError(f"Shape mismatch: before={before.shape} vs after={after.shape}")
+        raise ValueError(
+            f"Shape mismatch: before={before.shape} vs after={after.shape}"
+        )
     if before.ndim != 3:
         raise ValueError(f"Expected CHW 3D arrays, got shape {before.shape}")
 
@@ -101,7 +103,9 @@ def predict_tile(
     otherwise falls back cleanly to dummy_predict() so lightweight CI stays green.
     """
     if before.shape != after.shape:
-        raise ValueError(f"Shape mismatch: before={before.shape} vs after={after.shape}")
+        raise ValueError(
+            f"Shape mismatch: before={before.shape} vs after={after.shape}"
+        )
     if before.ndim != 3:
         raise ValueError(f"Expected CHW 3D arrays, got shape {before.shape}")
 
@@ -147,7 +151,9 @@ def predict_scene_tiled(
 ) -> np.ndarray:
     """Run overlapping tiled inference across a full (C, H, W) scene and average overlaps."""
     if before.shape != after.shape:
-        raise ValueError(f"Shape mismatch: before={before.shape} vs after={after.shape}")
+        raise ValueError(
+            f"Shape mismatch: before={before.shape} vs after={after.shape}"
+        )
     _, height, width = before.shape
     windows = tile_windows(width=width, height=height, tile=tile_size, overlap=overlap)
 

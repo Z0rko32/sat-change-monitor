@@ -106,7 +106,9 @@ def test_tile_buildings_scene_and_manifest_validation(tmp_path: Path) -> None:
         mask=mask,
         base_dir=tmp_path,
     )
-    assert len(rows) == 9  # 3x3 tiles for 512x512 with tile=256, overlap=0.25 (step=192)
+    assert (
+        len(rows) == 9
+    )  # 3x3 tiles for 512x512 with tile=256, overlap=0.25 (step=192)
 
     manifest_path = tmp_path / "manifest.csv"
     df = pd.DataFrame(rows, columns=list(MANIFEST_REQUIRED_COLUMNS))
@@ -168,10 +170,16 @@ def test_build_manifest_from_copernicus_pair(tmp_path: Path) -> None:
     after = np.full((6, 300, 300), 1800, dtype=np.uint16)
     scl = np.full((300, 300), 4, dtype=np.uint8)
 
-    write_geotiff(pair_dir / "before.tif", before, crs="EPSG:32635", transform=transform)
+    write_geotiff(
+        pair_dir / "before.tif", before, crs="EPSG:32635", transform=transform
+    )
     write_geotiff(pair_dir / "after.tif", after, crs="EPSG:32635", transform=transform)
-    write_geotiff(pair_dir / "before_scl.tif", scl, crs="EPSG:32635", transform=transform)
-    write_geotiff(pair_dir / "after_scl.tif", scl, crs="EPSG:32635", transform=transform)
+    write_geotiff(
+        pair_dir / "before_scl.tif", scl, crs="EPSG:32635", transform=transform
+    )
+    write_geotiff(
+        pair_dir / "after_scl.tif", scl, crs="EPSG:32635", transform=transform
+    )
 
     manifest_path = build_manifest(
         raw_dir=raw_dir,

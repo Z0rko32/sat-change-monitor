@@ -66,7 +66,10 @@ def test_end_to_end_pipeline_buildings_and_landscape(fixtures_manifest: Path) ->
 
     # 1) Buildings tile (16x16 px at 0.5m GSD = 64 m^2)
     b_row = df[df["track"] == "buildings"].iloc[0]
-    with rasterio.open(b_row["before_path"]) as sb, rasterio.open(b_row["after_path"]) as sa:
+    with (
+        rasterio.open(b_row["before_path"]) as sb,
+        rasterio.open(b_row["after_path"]) as sa,
+    ):
         prob = dummy_predict(sb.read(), sa.read(), mode="buildings")
     geojson_b, report_b = analyze_change(
         before_tif=b_row["before_path"],
@@ -82,7 +85,10 @@ def test_end_to_end_pipeline_buildings_and_landscape(fixtures_manifest: Path) ->
 
     # 2) Landscape tile (12x12 px at 10m GSD = 14,400 m^2 = 1.44 ha)
     l_row = df[df["track"] == "landscape"].iloc[0]
-    with rasterio.open(l_row["before_path"]) as sb, rasterio.open(l_row["after_path"]) as sa:
+    with (
+        rasterio.open(l_row["before_path"]) as sb,
+        rasterio.open(l_row["after_path"]) as sa,
+    ):
         prob_l = dummy_predict(sb.read(), sa.read(), mode="landscape")
     geojson_l, report_l = analyze_change(
         before_tif=l_row["before_path"],

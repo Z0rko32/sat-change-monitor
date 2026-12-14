@@ -44,6 +44,7 @@ def test_spectral_indices_reference_and_zero_division() -> None:
     assert dnbr[0, 0] == pytest.approx(0.5 * nbr[0, 0], rel=1e-5)
     assert dndvi[0, 0] == pytest.approx(-0.5 * ndvi[0, 0], rel=1e-5)
 
+
 def test_burn_degradation_probability_range() -> None:
     before = np.zeros((6, 8, 8), dtype=np.uint16)
     before[2] = 500
@@ -60,6 +61,7 @@ def test_burn_degradation_probability_range() -> None:
     assert prob.shape == (8, 8)
     assert float(prob.min()) >= 0.0 and float(prob.max()) <= 1.0
     assert float(prob[3, 3]) > float(prob[0, 0])
+
 
 def test_min_area_filter_drops_small_polygons(tmp_path: Path) -> None:
     manifest_path = generate_synthetic_fixtures(out_dir=tmp_path, tile_size=64, seed=42)
@@ -83,6 +85,7 @@ def test_min_area_filter_drops_small_polygons(tmp_path: Path) -> None:
     )
     assert report_filtered.polygons_count == 0
     assert report_filtered.changed_area_m2 == 0.0
+
 
 def test_utm_area_accuracy_under_5_percent(tmp_path: Path) -> None:
     manifest_path = generate_synthetic_fixtures(out_dir=tmp_path, tile_size=64, seed=42)

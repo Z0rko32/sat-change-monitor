@@ -100,13 +100,17 @@ def test_predict_tile_and_tiled_scene_fallback() -> None:
     after = before.copy()
     after[:, 20:50, 40:80] = 220
 
-    cfg = ModelConfig(mode="buildings", architecture="unet", weights_path="models/nonexistent.pt")
+    cfg = ModelConfig(
+        mode="buildings", architecture="unet", weights_path="models/nonexistent.pt"
+    )
     prob_tile = predict_tile(before, after, mode="buildings", config=cfg)
     assert prob_tile.shape == (96, 128)
     assert prob_tile.dtype == np.float32
     assert 0.0 <= float(prob_tile.min()) <= float(prob_tile.max()) <= 1.0
     assert float(prob_tile[30, 60]) > float(prob_tile[5, 5])
 
-    prob_scene = predict_scene_tiled(before, after, mode="buildings", config=cfg, tile_size=64, overlap=0.25)
+    prob_scene = predict_scene_tiled(
+        before, after, mode="buildings", config=cfg, tile_size=64, overlap=0.25
+    )
     assert prob_scene.shape == (96, 128)
     assert float(prob_scene[30, 60]) > 0.5

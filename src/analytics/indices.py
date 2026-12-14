@@ -15,13 +15,16 @@ def _safe_norm_diff(a: np.ndarray, b: np.ndarray, eps: float = 1e-6) -> np.ndarr
     out[valid] = (arr_a[valid] - arr_b[valid]) / denom[valid]
     return np.clip(out, -1.0, 1.0).astype(np.float32)
 
+
 def compute_ndvi(red: np.ndarray, nir: np.ndarray, eps: float = 1e-6) -> np.ndarray:
     """Normalized Difference Vegetation Index: (NIR - Red) / (NIR + Red)."""
     return _safe_norm_diff(nir, red, eps=eps)
 
+
 def compute_nbr(nir: np.ndarray, swir2: np.ndarray, eps: float = 1e-6) -> np.ndarray:
     """Normalized Burn Ratio: (NIR - SWIR2) / (NIR + SWIR2)."""
     return _safe_norm_diff(nir, swir2, eps=eps)
+
 
 def compute_dnbr(nbr_before: np.ndarray, nbr_after: np.ndarray) -> np.ndarray:
     """Delta Normalized Burn Ratio: NBR_before - NBR_after."""
@@ -29,15 +32,18 @@ def compute_dnbr(nbr_before: np.ndarray, nbr_after: np.ndarray) -> np.ndarray:
     a = np.nan_to_num(nbr_after.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
     return (b - a).astype(np.float32)
 
+
 def compute_ndbi(swir1: np.ndarray, nir: np.ndarray, eps: float = 1e-6) -> np.ndarray:
     """Normalized Difference Built-up Index: (SWIR1 - NIR) / (SWIR1 + NIR)."""
     return _safe_norm_diff(swir1, nir, eps=eps)
+
 
 def compute_dndvi(ndvi_before: np.ndarray, ndvi_after: np.ndarray) -> np.ndarray:
     """Delta NDVI: NDVI_after - NDVI_before (negative values indicate vegetation loss)."""
     b = np.nan_to_num(ndvi_before.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
     a = np.nan_to_num(ndvi_after.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
     return (a - b).astype(np.float32)
+
 
 def estimate_burn_degradation_prob(
     before: np.ndarray,
