@@ -29,3 +29,13 @@ tiling:
   landscape_gsd_m: 10.0
   max_levir_scenes: 60
   max_burn2scar_tiles: 200
+
+split:
+  manifest_path: data/processed/manifest.csv
+  out: data/splits/split.csv
+  report: reports/split_report.json
+  block_size: 5
+  buffer: 1
+  seed: 42
+  seed_search: 25
+  min_change_frac: 0.001

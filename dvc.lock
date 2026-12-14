@@ -1,0 +1,114 @@
+schema: '2.0'
+stages:
+  fetch:
+    cmd: python -m src.data.fetch --raw-dir data/raw --params params.yaml
+    deps:
+    - path: src/data/fetch.py
+      hash: md5
+      md5: 16ce80b25e9522234cd7aab841df1677
+      size: 14020
+    params:
+      params.yaml:
+        fetch:
+          raw_dir: data/raw
+          levir_repo: blanchon/LEVIR_CDPlus
+          levir_shards:
+          - data/train-00000-of-00005.parquet
+          - data/test-00000-of-00003.parquet
+          burn2scar_url: 
+            https://zenodo.org/api/records/24397115/files/sample.zip/content
+          copernicus_pairs:
+          - name: rhodes_fire_2023
+            bbox:
+            - 27.84
+            - 36.07
+            - 27.93
+            - 36.14
+            before_range: 2023-07-01/2023-07-16
+            after_range: 2023-08-01/2023-08-25
+            max_cloud_cover: 15
+          - name: maui_fire_2023
+            bbox:
+            - -156.7
+            - 20.85
+            - -156.63
+            - 20.91
+            before_range: 2023-07-15/2023-08-06
+            after_range: 2023-08-12/2023-09-05
+            max_cloud_cover: 15
+    outs:
+    - path: data/raw/fetch_summary.json
+      hash: md5
+      md5: 1eca0cb6881c6229a53572c9d8a3b21a
+      size: 331
+  tile:
+    cmd: python -m src.data.tiling --raw-dir data/raw --processed-dir 
+      data/processed --manifest data/processed/manifest.csv
+    deps:
+    - path: data/raw/fetch_summary.json
+      hash: md5
+      md5: 1eca0cb6881c6229a53572c9d8a3b21a
+      size: 331
+    - path: src/contracts.py
+      hash: md5
+      md5: eafc6df9c83bc90d08d7fb724b0ee432
+      size: 4518
+    - path: src/data/tiling.py
+      hash: md5
+      md5: ccb55baa43529c4990a22c35ca6210c2
+      size: 22166
+    params:
+      params.yaml:
+        tiling:
+          raw_dir: data/raw
+          processed_dir: data/processed
+          manifest_path: data/processed/manifest.csv
+          tile_size: 256
+          overlap: 0.25
+          max_cloud_pct: 20.0
+          buildings_crs: EPSG:32614
+          buildings_gsd_m: 0.5
+          landscape_gsd_m: 10.0
+          max_levir_scenes: 60
+          max_burn2scar_tiles: 200
+    outs:
+    - path: data/processed/manifest.csv
+      hash: md5
+      md5: 23e02bb43371aa730c2b1ea0ad5856ae
+      size: 610005
+  split:
+    cmd: python -m src.geo.split --manifest data/processed/manifest.csv --out 
+      data/splits/split.csv --report reports/split_report.json
+    deps:
+    - path: data/processed/manifest.csv
+      hash: md5
+      md5: 23e02bb43371aa730c2b1ea0ad5856ae
+      size: 610005
+    - path: src/contracts.py
+      hash: md5
+      md5: eafc6df9c83bc90d08d7fb724b0ee432
+      size: 4518
+    - path: src/geo/split.py
+      hash: md5
+      md5: daac86142cc58e402dc645588f953582
+      size: 21539
+    params:
+      params.yaml:
+        split:
+          manifest_path: data/processed/manifest.csv
+          out: data/splits/split.csv
+          report: reports/split_report.json
+          block_size: 5
+          buffer: 1
+          seed: 42
+          seed_search: 25
+          min_change_frac: 0.001
+    outs:
+    - path: data/splits/split.csv
+      hash: md5
+      md5: c98a7a0e505078fa0e5ceaffaafdad41
+      size: 115741
+    - path: reports/split_report.json
+      hash: md5
+      md5: 23a537ddf8cb3d8479ff6d0a45f453fc
+      size: 1633
