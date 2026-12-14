@@ -31,3 +31,33 @@ stages:
       - data/splits/split.csv
     metrics:
       - reports/split_report.json
+
+  train:
+    cmd: >-
+      python -m src.model.train
+      --manifest ${split.manifest_path}
+      --split ${split.out}
+      --track ${train.track}
+      --encoder ${train.encoder}
+      --epochs ${train.epochs}
+      --batch-size ${train.batch_size}
+      --lr ${train.lr}
+      --seed ${train.seed}
+      --out-weights ${train.out_weights}
+      --out-config ${train.out_config}
+      --error-gallery ${train.error_gallery}
+      --experiment ${train.experiment}
+    deps:
+      - src/model/train.py
+      - src/model/dataset.py
+      - src/contracts.py
+      - ${split.manifest_path}
+      - ${split.out}
+    params:
+      - train
+    outs:
+      - ${train.out_weights}
+      - ${train.out_config}:
+          cache: false
+      - ${train.error_gallery}:
+          cache: false
