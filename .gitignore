@@ -36,6 +36,7 @@ data/raw/
 data/processed/
 data/external/
 data/interim/
+data/splits/
 !data/**/.gitkeep
 
 # Generated test fixtures (created on the fly by tests/fixtures/generate_fixtures.py)

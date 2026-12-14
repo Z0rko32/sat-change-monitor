@@ -18,3 +18,16 @@ stages:
       - tiling
     outs:
       - data/processed/manifest.csv
+
+  split:
+    cmd: python -m src.geo.split --manifest ${split.manifest_path} --out ${split.out} --report ${split.report}
+    deps:
+      - src/geo/split.py
+      - src/contracts.py
+      - ${split.manifest_path}
+    params:
+      - split
+    outs:
+      - data/splits/split.csv
+    metrics:
+      - reports/split_report.json
