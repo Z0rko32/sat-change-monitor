@@ -372,6 +372,17 @@
     analyzeBtn.addEventListener("click", runAnalyze);
 
     async function init() {
+      try {
+        const healthResp = await fetch("/health");
+        if (healthResp.ok) {
+          const healthData = await healthResp.json();
+          if (typeof healthData.default_threshold === "number") {
+            thresholdInput.value = healthData.default_threshold.toFixed(2);
+            thresholdVal.textContent = healthData.default_threshold.toFixed(2);
+          }
+        }
+      } catch (_) {}
+
       const resp = await fetch("/cases");
       const data = await resp.json();
       casesList = data.cases || [];

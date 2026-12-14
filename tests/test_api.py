@@ -8,8 +8,10 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from src.api import app as api_app_module
+from src.api import inference as api_inference_module
 from src.api.app import app
-from src.api.inference import predict_scene
+from src.api.inference import detect_model_backend, predict_scene
 from src.contracts import ModelConfig
 from tests.fixtures.generate_fixtures import generate_synthetic_fixtures
 
@@ -99,3 +101,53 @@ def test_tiled_predict_scene_multi_window() -> None:
     assert float(prob.max()) <= 1.0
     assert float(prob[48, 48]) > 0.8
     assert float(prob[4, 4]) < 0.2
+
+
+def test_health_reports_model_backend(
+    api_client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resp = api_client.get("/health")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "ok"
+    assert data["model_backend"] in {"unet", "dummy"}
+    assert "default_threshold" in data
+
+    # Verify detect_model_backend returns "unet" only when weights, predict_tile, and torch/smp exist
+    weights_file = tmp_path / "best.pt"
+    weights_file.write_bytes(b"stub")
+    unet_cfg = ModelConfig(
+        mode="buildings",
+        architecture="unet",
+        encoder="resnet34",
+        threshold=0.65,
+        weights_path=str(weights_file),
+    )
+
+    monkeypatch.setattr(api_inference_module.model_infer, "predict_tile", lambda *a, **kw: None, raising=False)
+    monkeypatch.setattr(api_inference_module.importlib.util, "find_spec", lambda name: object())
+    assert detect_model_backend(unet_cfg) == "unet"
+
+    monkeypatch.setattr(api_inference_module.importlib.util, "find_spec", lambda name: None)
+    assert detect_model_backend(unet_cfg) == "dummy"
+
+
+def test_analyze_uses_config_threshold_when_omitted(
+    api_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cases = api_client.get("/cases").json()["cases"]
+    bld_id = next(c["case_id"] for c in cases if c["track"] == "buildings")
+
+    custom_cfg = ModelConfig(mode="buildings", tile_size=64, threshold=0.65)
+    monkeypatch.setattr(api_app_module, "load_runtime_model_config", lambda: custom_cfg)
+
+    resp_default = api_client.post("/analyze", json={"case_id": bld_id})
+    assert resp_default.status_code == 200
+    assert resp_default.json()["report"]["threshold"] == pytest.approx(0.65)
+
+    resp_override = api_client.post("/analyze", json={"case_id": bld_id, "threshold": 0.35})
+    assert resp_override.status_code == 200
+    assert resp_override.json()["report"]["threshold"] == pytest.approx(0.35)

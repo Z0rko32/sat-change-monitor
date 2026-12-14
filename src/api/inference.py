@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import importlib.util
 import struct
 import zlib
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import rasterio
@@ -20,6 +22,23 @@ def load_runtime_model_config(config_path: Path = Path("models/config.json")) ->
     if not config_path.exists():
         return None
     return load_model_config(config_path)
+
+
+def detect_model_backend(config: ModelConfig | None = None) -> Literal["unet", "dummy"]:
+    """Return active inference backend ('unet' if weights + torch/smp + predict_tile are ready, else 'dummy')."""
+    cfg = config if config is not None else load_runtime_model_config()
+    if cfg is None or cfg.architecture == "dummy" or not cfg.weights_path:
+        return "dummy"
+    if not Path(cfg.weights_path).is_file():
+        return "dummy"
+    if getattr(model_infer, "predict_tile", None) is None:
+        return "dummy"
+    if (
+        importlib.util.find_spec("torch") is None
+        or importlib.util.find_spec("segmentation_models_pytorch") is None
+    ):
+        return "dummy"
+    return "unet"
 
 
 def predict_scene(

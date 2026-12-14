@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from src.analytics.pipeline import analyze_change
 from src.api.inference import (
+    detect_model_backend,
     load_runtime_model_config,
     predict_scene,
     raster_bounds_wgs84,
@@ -34,7 +35,7 @@ STATIC_INDEX_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 class AnalyzeRequest(BaseModel):
     case_id: str = Field(..., min_length=1)
     mode: TrackMode | None = None
-    threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    threshold: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 def _resolve_manifest_path() -> Path:
@@ -77,8 +78,14 @@ def index() -> HTMLResponse:
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "service": "sat-change-monitor"}
+def health() -> dict[str, Any]:
+    config = load_runtime_model_config()
+    return {
+        "status": "ok",
+        "service": "sat-change-monitor",
+        "model_backend": detect_model_backend(config),
+        "default_threshold": config.threshold if config is not None else 0.5,
+    }
 
 
 @app.get("/cases")
@@ -130,6 +137,11 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
         after_arr = src_a.read()
 
     config = load_runtime_model_config()
+    threshold = (
+        req.threshold
+        if req.threshold is not None
+        else (config.threshold if config is not None else 0.5)
+    )
     prob_mask = predict_scene(before_arr, after_arr, mode=mode, config=config)
     geojson, report = analyze_change(
         before_tif=before_path,
@@ -137,7 +149,7 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
         prob_mask=prob_mask,
         case_id=req.case_id,
         mode=mode,
-        threshold=req.threshold,
+        threshold=threshold,
         cloud_pct=float(row["cloud_pct"]),
     )
     return {
