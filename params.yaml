@@ -39,3 +39,15 @@ split:
   seed: 42
   seed_search: 25
   min_change_frac: 0.001
+
+train:
+  track: buildings
+  encoder: resnet34
+  epochs: 15
+  batch_size: 16
+  lr: 0.001
+  seed: 42
+  out_weights: models/best.pt
+  out_config: models/config.json
+  error_gallery: reports/error_gallery.png
+  experiment: sat-change-monitor
