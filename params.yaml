@@ -34,7 +34,7 @@ split:
   manifest_path: data/processed/manifest.csv
   out: data/splits/split.csv
   report: reports/split_report.json
-  block_size: 5
+  block_size: 3
   buffer: 1
   seed: 42
   seed_search: 25
