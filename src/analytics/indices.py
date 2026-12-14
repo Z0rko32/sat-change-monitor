@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+
 def _safe_norm_diff(a: np.ndarray, b: np.ndarray, eps: float = 1e-6) -> np.ndarray:
     """Compute (a - b) / (a + b) safely handling zeros, NaNs, and infinities."""
     arr_a = np.nan_to_num(a.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)

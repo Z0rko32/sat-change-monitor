@@ -20,6 +20,7 @@ from src.analytics.indices import (
 from src.analytics.pipeline import analyze_change
 from tests.fixtures.generate_fixtures import generate_synthetic_fixtures
 
+
 def test_spectral_indices_reference_and_zero_division() -> None:
     red = np.array([[100.0, 0.0]], dtype=np.float32)
     nir = np.array([[500.0, 0.0]], dtype=np.float32)

@@ -14,14 +14,18 @@ from rasterio.transform import Affine, from_origin
 from rasterio.windows import Window
 from rasterio.windows import transform as window_transform
 
-from src.contracts import MANIFEST_REQUIRED_COLUMNS, validate_manifest_csv, validate_manifest_df
+from src.contracts import (
+    MANIFEST_REQUIRED_COLUMNS,
+    validate_manifest_csv,
+    validate_manifest_df,
+)
 
 
 def window_starts(length: int, tile: int, overlap: float = 0.25) -> list[int]:
     """Compute tile start offsets guaranteeing 100% edge coverage."""
     if length <= tile:
         return [0]
-    step = max(1, int(round(tile * (1.0 - overlap))))
+    step = max(1, round(tile * (1.0 - overlap)))
     starts = list(range(0, length - tile + 1, step))
     if starts[-1] != length - tile:
         starts.append(length - tile)

@@ -10,7 +10,11 @@ import pytest
 
 from src.contracts import ModelConfig
 from src.geo.split import make_stub_group_split
-from src.model.dataset import BitemporalChangeDataset, normalize_tile, sync_geometric_augment
+from src.model.dataset import (
+    BitemporalChangeDataset,
+    normalize_tile,
+    sync_geometric_augment,
+)
 from src.model.infer import predict_scene_tiled, predict_tile
 from src.model.train import compute_binary_metrics, sweep_best_threshold
 from tests.fixtures.generate_fixtures import generate_synthetic_fixtures
