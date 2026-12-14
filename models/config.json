@@ -1,10 +1,10 @@
 {
   "mode": "buildings",
-  "architecture": "dummy",
-  "encoder": "none",
+  "architecture": "unet",
+  "encoder": "resnet34",
   "in_channels": 6,
   "tile_size": 256,
-  "threshold": 0.5,
+  "threshold": 0.65,
   "normalization": "uint8_div255",
-  "weights_path": null
+  "weights_path": "models/best.pt"
 }
