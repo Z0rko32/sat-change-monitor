@@ -98,7 +98,7 @@ stages:
           manifest_path: data/processed/manifest.csv
           out: data/splits/split.csv
           report: reports/split_report.json
-          block_size: 5
+          block_size: 3
           buffer: 1
           seed: 42
           seed_search: 25
@@ -106,9 +106,9 @@ stages:
     outs:
     - path: data/splits/split.csv
       hash: md5
-      md5: c98a7a0e505078fa0e5ceaffaafdad41
-      size: 115741
+      md5: ebaa031608a99bf7a2ab687c4015d3f9
+      size: 115493
     - path: reports/split_report.json
       hash: md5
-      md5: 23a537ddf8cb3d8479ff6d0a45f453fc
-      size: 1633
+      md5: cea7cc65ed008c594f359d5c48496a04
+      size: 1639

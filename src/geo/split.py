@@ -208,7 +208,7 @@ def compute_has_change(
     return pd.Series(flags, index=manifest_df.index, name="has_change")
 
 
-def make_group_ids(manifest_df: pd.DataFrame, block_size: int = 2) -> pd.Series:
+def make_group_ids(manifest_df: pd.DataFrame, block_size: int = 3) -> pd.Series:
     """Spatial block groups: scene_id + grid block (gx // block_size, gy // block_size)."""
     if block_size < 1:
         raise ValueError(f"block_size must be >= 1, got {block_size}")
