@@ -5,7 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
+import rasterio
 from fastapi.testclient import TestClient
 
 from src.api import app as api_app_module
@@ -30,6 +32,7 @@ def test_index_serves_leaflet_ui(api_client: TestClient) -> None:
     assert "text/html" in resp.headers["content-type"]
     assert "Sat Change Monitor" in resp.text
     assert "leaflet" in resp.text.lower()
+    assert "autoThreshold" in resp.text
 
 
 def test_cases_include_bounds_wgs84(api_client: TestClient) -> None:
@@ -116,6 +119,7 @@ def test_health_reports_model_backend(
     assert data["status"] == "ok"
     assert data["model_backend"] in {"unet", "dummy"}
     assert "default_threshold" in data
+    assert data["default_thresholds"]["landscape"] == pytest.approx(0.25)
 
     # Verify detect_model_backend returns "unet" only when weights, predict_tile, and torch/smp exist
     weights_file = tmp_path / "best.pt"
@@ -164,3 +168,35 @@ def test_analyze_uses_config_threshold_when_omitted(
     )
     assert resp_override.status_code == 200
     assert resp_override.json()["report"]["threshold"] == pytest.approx(0.35)
+
+    lnd_id = next(c["case_id"] for c in cases if c["track"] == "landscape")
+    resp_lnd = api_client.post("/analyze", json={"case_id": lnd_id})
+    assert resp_lnd.status_code == 200
+    assert resp_lnd.json()["report"]["threshold"] == pytest.approx(0.25)
+
+
+def test_analyze_landscape_forwards_scl_mask(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    manifest = generate_synthetic_fixtures(out_dir=tmp_path, tile_size=64, seed=77)
+    df = pd.read_csv(manifest)
+    lnd_row = df[df["track"] == "landscape"].iloc[0]
+    after_path = Path(lnd_row["after_path"])
+
+    # Create a sibling *_scl.tif marking the entire tile as cloud shadow (SCL code 3)
+    scl_path = after_path.with_name(f"{after_path.stem}_scl{after_path.suffix}")
+    with rasterio.open(after_path) as src:
+        profile = src.profile.copy()
+        profile.update(count=1, dtype="uint8")
+        scl_arr = np.full((src.height, src.width), 3, dtype=np.uint8)
+        with rasterio.open(scl_path, "w", **profile) as dst:
+            dst.write(scl_arr, 1)
+
+    monkeypatch.setattr(app.state, "manifest_path", manifest, raising=False)
+    client = TestClient(app)
+    resp = client.post("/analyze", json={"case_id": lnd_row["tile_id"]})
+    assert resp.status_code == 200
+    report = resp.json()["report"]
+    assert report["polygons_count"] == 0
+    assert report["changed_area_m2"] == 0.0

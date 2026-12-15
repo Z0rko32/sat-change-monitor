@@ -127,3 +127,64 @@ def test_utm_area_accuracy_under_5_percent(tmp_path: Path) -> None:
     )
     rel_err_l = abs(report_l.changed_area_ha - 1.44) / 1.44
     assert rel_err_l < 0.05
+
+
+def test_default_min_area_drops_small_noise_by_mode(tmp_path: Path) -> None:
+    manifest_path = generate_synthetic_fixtures(out_dir=tmp_path, tile_size=64, seed=42)
+    df = pd.read_csv(manifest_path)
+
+    # Buildings: 4x4 px @ 0.5m = 4 m^2 < default 25 m^2 -> filtered out
+    b_row = df[df["track"] == "buildings"].iloc[0]
+    with rasterio.open(b_row["before_path"]) as src:
+        b_prob = np.zeros((src.height, src.width), dtype=np.float32)
+        b_prob[10:14, 10:14] = 0.9
+
+    _, report_b = analyze_change(
+        before_tif=b_row["before_path"],
+        after_tif=b_row["after_path"],
+        prob_mask=b_prob,
+        case_id=b_row["tile_id"],
+        mode="buildings",
+        threshold=0.5,
+    )
+    assert report_b.polygons_count == 0
+    assert report_b.changed_area_m2 == 0.0
+
+    # Landscape: 2x2 px @ 10m = 400 m^2 < default 500 m^2 -> filtered out
+    l_row = df[df["track"] == "landscape"].iloc[0]
+    with rasterio.open(l_row["before_path"]) as src:
+        l_prob = np.zeros((src.height, src.width), dtype=np.float32)
+        l_prob[20:22, 20:22] = 0.9
+
+    _, report_l = analyze_change(
+        before_tif=l_row["before_path"],
+        after_tif=l_row["after_path"],
+        prob_mask=l_prob,
+        case_id=l_row["tile_id"],
+        mode="landscape",
+        threshold=0.4,
+    )
+    assert report_l.polygons_count == 0
+    assert report_l.changed_area_m2 == 0.0
+
+
+def test_seasonality_filter_zeroes_pure_false_positive_mask(tmp_path: Path) -> None:
+    manifest_path = generate_synthetic_fixtures(out_dir=tmp_path, tile_size=64, seed=42)
+    df = pd.read_csv(manifest_path)
+    l_row = df[df["track"] == "landscape"].iloc[0]
+
+    # Use before_path for both before & after so dNBR == 0 and dNDVI == 0 everywhere
+    with rasterio.open(l_row["before_path"]) as src:
+        prob = np.zeros((src.height, src.width), dtype=np.float32)
+        prob[10:30, 10:30] = 0.95
+
+    _, report = analyze_change(
+        before_tif=l_row["before_path"],
+        after_tif=l_row["before_path"],
+        prob_mask=prob,
+        case_id=l_row["tile_id"],
+        mode="landscape",
+        threshold=0.25,
+    )
+    assert report.polygons_count == 0
+    assert report.changed_area_m2 == 0.0

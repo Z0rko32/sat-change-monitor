@@ -7,5 +7,5 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - SAT_MANIFEST_PATH=/app/tests/fixtures/generated/manifest.csv
+      - SAT_MANIFEST_PATH=/app/demo_cases/manifest.csv
     restart: unless-stopped

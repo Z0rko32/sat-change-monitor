@@ -164,12 +164,16 @@
           <option value="landscape">landscape (Sentinel-2, 10 м/px)</option>
         </select>
       </label>
+      <label class="checkbox-row">
+        <input id="autoThreshold" type="checkbox" checked />
+        Авто-порог (по режиму)
+      </label>
       <label>
         <div class="row-between">
           <span>Порог вероятности</span>
-          <strong id="thresholdVal">0.50</strong>
+          <strong id="thresholdVal">0.65</strong>
         </div>
-        <input id="thresholdInput" type="range" min="0.05" max="0.95" step="0.05" value="0.50" />
+        <input id="thresholdInput" type="range" min="0.05" max="0.95" step="0.05" value="0.65" disabled />
       </label>
       <button id="analyzeBtn" class="primary">Запустить анализ</button>
       <div id="statusText" class="status">Загрузка списка кейсов...</div>
@@ -229,8 +233,11 @@
     let afterOverlay = null;
     let geojsonLayer = null;
 
+    let defaultThresholds = { buildings: 0.65, landscape: 0.25 };
+
     const caseSelect = document.getElementById("caseSelect");
     const modeSelect = document.getElementById("modeSelect");
+    const autoThreshold = document.getElementById("autoThreshold");
     const thresholdInput = document.getElementById("thresholdInput");
     const thresholdVal = document.getElementById("thresholdVal");
     const analyzeBtn = document.getElementById("analyzeBtn");
@@ -241,6 +248,28 @@
     const opacityVal = document.getElementById("opacityVal");
     const toggleGeojson = document.getElementById("toggleGeojson");
     const reportMetrics = document.getElementById("reportMetrics");
+
+    function getEffectiveMode() {
+      if (modeSelect.value) return modeSelect.value;
+      const selected = casesList.find((c) => c.case_id === caseSelect.value);
+      return selected ? selected.track : "buildings";
+    }
+
+    function syncThresholdControl() {
+      const isAuto = autoThreshold.checked;
+      thresholdInput.disabled = isAuto;
+      if (isAuto) {
+        const mode = getEffectiveMode();
+        const thr = defaultThresholds[mode] ?? 0.5;
+        thresholdInput.value = Number(thr).toFixed(2);
+        thresholdVal.textContent = `${Number(thr).toFixed(2)} (авто)`;
+      } else {
+        thresholdVal.textContent = Number(thresholdInput.value).toFixed(2);
+      }
+    }
+
+    autoThreshold.addEventListener("change", syncThresholdControl);
+    modeSelect.addEventListener("change", syncThresholdControl);
 
     thresholdInput.addEventListener("input", () => {
       thresholdVal.textContent = Number(thresholdInput.value).toFixed(2);
@@ -321,8 +350,10 @@
       try {
         const body = {
           case_id: caseId,
-          threshold: Number(thresholdInput.value),
         };
+        if (!autoThreshold.checked) {
+          body.threshold = Number(thresholdInput.value);
+        }
         if (modeSelect.value) body.mode = modeSelect.value;
 
         const resp = await fetch("/analyze", {
@@ -367,6 +398,7 @@
 
     caseSelect.addEventListener("change", () => {
       const selected = casesList.find((c) => c.case_id === caseSelect.value);
+      syncThresholdControl();
       loadCaseOverlays(selected);
       runAnalyze();
     });
@@ -377,9 +409,10 @@
         const healthResp = await fetch("/health");
         if (healthResp.ok) {
           const healthData = await healthResp.json();
-          if (typeof healthData.default_threshold === "number") {
-            thresholdInput.value = healthData.default_threshold.toFixed(2);
-            thresholdVal.textContent = healthData.default_threshold.toFixed(2);
+          if (healthData.default_thresholds) {
+            defaultThresholds = { ...defaultThresholds, ...healthData.default_thresholds };
+          } else if (typeof healthData.default_threshold === "number") {
+            defaultThresholds.buildings = healthData.default_threshold;
           }
         }
       } catch (_) {}
@@ -394,6 +427,7 @@
       caseSelect.innerHTML = casesList
         .map((c) => `<option value="${c.case_id}">${c.case_id} [${c.track}, ${c.gsd_m} м/px]</option>`)
         .join("");
+      syncThresholdControl();
       loadCaseOverlays(casesList[0]);
       await runAnalyze();
     }
