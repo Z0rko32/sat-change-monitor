@@ -1,8 +1,11 @@
 services:
   api:
+    image: ghcr.io/z0rko32/sat-change-monitor:latest
     build:
       context: .
       dockerfile: Dockerfile
+      args: 
+        - WEIGHTS_URL
     container_name: sat-change-monitor-api
     ports:
       - "8000:8000"
