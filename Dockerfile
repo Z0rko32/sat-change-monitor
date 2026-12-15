@@ -1,3 +1,11 @@
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /frontend
+COPY frontend/package*.json ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -17,6 +25,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY src ./src
+COPY --from=frontend-builder /frontend/dist ./frontend/dist
 COPY models ./models
 ARG WEIGHTS_URL=https://github.com/Z0rko32/sat-change-monitor/releases/download/v0.2-weights/best.pt
 RUN python -c "import os, urllib.request; p = 'models/best.pt'; print('Using local', p) if os.path.exists(p) else (print('Downloading', os.environ['WEIGHTS_URL']), urllib.request.urlretrieve(os.environ['WEIGHTS_URL'], p))"

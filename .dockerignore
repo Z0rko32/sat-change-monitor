@@ -7,3 +7,5 @@ data/raw
 data/processed
 mlruns
 tests/fixtures/generated
+frontend/node_modules
+frontend/dist
