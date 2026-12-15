@@ -29,7 +29,8 @@ app = FastAPI(
     description="Monitoring building damage and landscape changes on bitemporal satellite imagery.",
 )
 
-DEFAULT_MANIFEST_PATH = Path("tests/fixtures/generated/manifest.csv")
+DEMO_MANIFEST_PATH = Path("demo_cases/manifest.csv")
+TEST_MANIFEST_PATH = Path("tests/fixtures/generated/manifest.csv")
 DEFAULT_LANDSCAPE_THRESHOLD = 0.25
 FRONTEND_DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 STATIC_INDEX_PATH = Path(__file__).resolve().parent / "static" / "index.html"
@@ -47,13 +48,15 @@ def _resolve_manifest_path() -> Path:
     env_path = os.getenv("SAT_MANIFEST_PATH", "").strip()
     if env_path:
         return Path(env_path)
-    if not DEFAULT_MANIFEST_PATH.exists():
+    if DEMO_MANIFEST_PATH.exists():
+        return DEMO_MANIFEST_PATH
+    if not TEST_MANIFEST_PATH.exists():
         from tests.fixtures.generate_fixtures import generate_synthetic_fixtures
 
         generate_synthetic_fixtures(
-            out_dir=DEFAULT_MANIFEST_PATH.parent, tile_size=64, seed=42
+            out_dir=TEST_MANIFEST_PATH.parent, tile_size=64, seed=42
         )
-    return DEFAULT_MANIFEST_PATH
+    return TEST_MANIFEST_PATH
 
 
 def _load_cases_df() -> pd.DataFrame:
