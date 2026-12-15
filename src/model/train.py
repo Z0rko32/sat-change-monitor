@@ -45,21 +45,30 @@ def compute_binary_metrics(
     }
 
 
+def _f_beta(precision: float, recall: float, beta: float) -> float:
+    b2 = beta * beta
+    return ((1.0 + b2) * precision * recall) / (b2 * precision + recall + 1e-7)
+
+
 def sweep_best_threshold(
     probs: np.ndarray,
     targets: np.ndarray,
     thresholds: list[float] | None = None,
+    beta: float = 1.0,
 ) -> tuple[float, dict[str, float]]:
-    """Find threshold maximizing validation F1 score."""
+    """Find threshold maximizing validation F-beta score (F1 by default)."""
     grid = thresholds or [round(0.10 + 0.05 * i, 2) for i in range(17)]
-    best_th = 0.5
+    best_th = 0.5 if 0.5 in grid else float(grid[len(grid) // 2])
     best_metrics = compute_binary_metrics(probs, targets, threshold=best_th)
+    best_score = _f_beta(best_metrics["precision"], best_metrics["recall"], beta)
 
     for th in grid:
         metrics = compute_binary_metrics(probs, targets, threshold=th)
-        if metrics["f1"] > best_metrics["f1"]:
+        score = _f_beta(metrics["precision"], metrics["recall"], beta)
+        if score > best_score:
             best_th = float(th)
             best_metrics = metrics
+            best_score = score
     return best_th, best_metrics
 
 
@@ -145,9 +154,10 @@ def _bce_dice_loss(logits, targets):
     bce = F.binary_cross_entropy_with_logits(logits, targets)
     probs = torch.sigmoid(logits)
     smooth = 1.0
-    inter = (probs * targets).sum(dim=(1, 2, 3))
-    denom = probs.sum(dim=(1, 2, 3)) + targets.sum(dim=(1, 2, 3))
-    dice_loss = 1.0 - ((2.0 * inter + smooth) / (denom + smooth)).mean()
+    # Batch-level Dice avoids unstable gradients on empty tiles without changes
+    inter = (probs * targets).sum(dim=(0, 1, 2, 3))
+    denom = probs.sum(dim=(0, 1, 2, 3)) + targets.sum(dim=(0, 1, 2, 3))
+    dice_loss = 1.0 - (2.0 * inter + smooth) / (denom + smooth)
     return 0.5 * bce + 0.5 * dice_loss
 
 
@@ -159,8 +169,11 @@ def train_model(
     encoder_weights: str | None = "imagenet",
     epochs: int = 15,
     batch_size: int = 16,
-    lr: float = 1e-3,
-    weight_decay: float = 1e-4,
+    lr: float = 5e-4,
+    weight_decay: float = 1e-2,
+    encoder_lr_scale: float = 0.2,
+    patience: int = 7,
+    threshold_beta: float = 0.85,
     out_weights: str | Path = "models/best.pt",
     out_config: str | Path = "models/config.json",
     error_gallery_path: str | Path = "reports/error_gallery.png",
@@ -213,7 +226,11 @@ def train_model(
     tile_size = int(sample_x.shape[1])
 
     train_loader = DataLoader(
-        train_ds, batch_size=batch_size, shuffle=True, num_workers=0
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=0,
+        drop_last=(len(train_ds) >= batch_size),
     )
     val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=0)
     test_loader = (
@@ -226,9 +243,20 @@ def train_model(
     model = build_unet_model(
         encoder_name=encoder, in_channels=in_channels, encoder_weights=encoder_weights
     ).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+    enc_params = list(model.encoder.parameters()) if hasattr(model, "encoder") else []
+    enc_ids = {id(p) for p in enc_params}
+    head_params = [p for p in model.parameters() if id(p) not in enc_ids]
+    param_groups = (
+        [
+            {"params": enc_params, "lr": lr * encoder_lr_scale},
+            {"params": head_params, "lr": lr},
+        ]
+        if enc_params
+        else [{"params": head_params, "lr": lr}]
+    )
+    optimizer = torch.optim.AdamW(param_groups, lr=lr, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-        optimizer, T_max=max(epochs, 1)
+        optimizer, T_max=max(epochs, 1), eta_min=1e-6
     )
     scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda"))
 
@@ -237,8 +265,9 @@ def train_model(
 
     mlflow.set_experiment(experiment_name)
     best_val_iou = -1.0
+    epochs_no_improve = 0
 
-    with mlflow.start_run(run_name=f"unet_{encoder}_{track}"):
+    with mlflow.start_run(run_name=f"unet_{encoder}_{track}_v3"):
         mlflow.log_params(
             {
                 "track": track,
@@ -249,7 +278,12 @@ def train_model(
                 "epochs": epochs,
                 "batch_size": batch_size,
                 "lr": lr,
+                "encoder_lr_scale": encoder_lr_scale,
                 "weight_decay": weight_decay,
+                "patience": patience,
+                "threshold_beta": threshold_beta,
+                "exposure_aug": track == "buildings",
+                "loss": "bce_batch_dice",
                 "device": str(device),
                 "train_tiles": len(train_ds),
                 "val_tiles": len(val_ds),
@@ -268,6 +302,8 @@ def train_model(
                     logits = model(x_b)
                     loss = _bce_dice_loss(logits, y_b)
                 scaler.scale(loss).backward()
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 scaler.step(optimizer)
                 scaler.update()
                 train_losses.append(float(loss.item()))
@@ -304,8 +340,9 @@ def train_model(
                 step=epoch,
             )
 
-            if val_m["iou"] >= best_val_iou:
+            if val_m["iou"] > best_val_iou + 1e-4:
                 best_val_iou = val_m["iou"]
+                epochs_no_improve = 0
                 torch.save(
                     {
                         "state_dict": model.state_dict(),
@@ -317,6 +354,10 @@ def train_model(
                     },
                     weights_out,
                 )
+            else:
+                epochs_no_improve += 1
+                if patience > 0 and epochs_no_improve >= patience:
+                    break
 
         # Reload best checkpoint for threshold sweep & test evaluation
         ckpt = torch.load(weights_out, map_location=device, weights_only=True)
@@ -332,6 +373,8 @@ def train_model(
         best_th, best_val_metrics = sweep_best_threshold(
             np.concatenate(val_probs_list, axis=0),
             np.concatenate(val_gt_list, axis=0),
+            thresholds=[round(0.35 + 0.05 * i, 2) for i in range(11)],
+            beta=threshold_beta,
         )
         mlflow.log_metrics(
             {
@@ -426,7 +469,11 @@ def main() -> None:
     parser.add_argument("--no-pretrained", action="store_true")
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--batch-size", type=int, default=16)
-    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--lr", type=float, default=5e-4)
+    parser.add_argument("--weight-decay", type=float, default=1e-2)
+    parser.add_argument("--encoder-lr-scale", type=float, default=0.2)
+    parser.add_argument("--patience", type=int, default=7)
+    parser.add_argument("--threshold-beta", type=float, default=0.85)
     parser.add_argument("--out-weights", default="models/best.pt")
     parser.add_argument("--out-config", default="models/config.json")
     parser.add_argument("--error-gallery", default="reports/error_gallery.png")
@@ -443,6 +490,10 @@ def main() -> None:
         epochs=args.epochs,
         batch_size=args.batch_size,
         lr=args.lr,
+        weight_decay=args.weight_decay,
+        encoder_lr_scale=args.encoder_lr_scale,
+        patience=args.patience,
+        threshold_beta=args.threshold_beta,
         out_weights=args.out_weights,
         out_config=args.out_config,
         error_gallery_path=args.error_gallery,

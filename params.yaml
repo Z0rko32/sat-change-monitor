@@ -43,9 +43,9 @@ split:
 train:
   track: buildings
   encoder: resnet34
-  epochs: 15
+  epochs: 25
   batch_size: 16
-  lr: 0.001
+  lr: 0.0005
   seed: 42
   out_weights: models/best.pt
   out_config: models/config.json

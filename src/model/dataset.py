@@ -61,6 +61,23 @@ def sync_geometric_augment(
     return np.ascontiguousarray(b), np.ascontiguousarray(a), np.ascontiguousarray(m)
 
 
+def independent_exposure_augment(
+    before: np.ndarray,
+    after: np.ndarray,
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Apply independent scalar gain/bias per date to mimic illumination shifts."""
+
+    def _shift(img: np.ndarray) -> np.ndarray:
+        if rng.random() >= 0.7:
+            return img
+        gain = float(rng.uniform(0.85, 1.15))
+        bias = float(rng.uniform(-0.05, 0.05))
+        return np.clip(img * gain + bias, 0.0, 1.0).astype(np.float32)
+
+    return _shift(before), _shift(after)
+
+
 class BitemporalChangeDataset:
     """PyTorch-compatible dataset reading aligned GeoTIFF pairs from manifest + split CSV."""
 
@@ -88,6 +105,7 @@ class BitemporalChangeDataset:
         ].reset_index(drop=True)
 
         self.df = filtered
+        self.track = track
         self.normalization: NormMode = normalization
         self.augment = augment and (split == "train")
         self.rng = np.random.default_rng(seed)
@@ -116,6 +134,10 @@ class BitemporalChangeDataset:
             before_n, after_n, mask = sync_geometric_augment(
                 before_n, after_n, mask, self.rng
             )
+            if self.track == "buildings":
+                before_n, after_n = independent_exposure_augment(
+                    before_n, after_n, self.rng
+                )
 
         x = np.concatenate([before_n, after_n], axis=0).astype(np.float32)
         y = mask[np.newaxis, :, :].astype(np.float32)

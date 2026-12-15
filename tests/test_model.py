@@ -12,6 +12,7 @@ from src.contracts import ModelConfig
 from src.geo.split import make_stub_group_split
 from src.model.dataset import (
     BitemporalChangeDataset,
+    independent_exposure_augment,
     normalize_tile,
     sync_geometric_augment,
 )
@@ -62,6 +63,25 @@ def test_sync_geometric_augment_keeps_alignment() -> None:
         assert m_aug.shape == mask.shape
         # Exact pixel alignment: changed pixels in after must match mask == 1
         assert np.array_equal((a_aug[0] > 0.5), (m_aug > 0.5))
+
+
+def test_independent_exposure_augment_bounds_and_channel_ratio() -> None:
+    rng = np.random.default_rng(7)
+    before = np.full((3, 8, 8), 0.4, dtype=np.float32)
+    after = np.stack(
+        [
+            np.full((8, 8), 0.2, dtype=np.float32),
+            np.full((8, 8), 0.4, dtype=np.float32),
+            np.full((8, 8), 0.6, dtype=np.float32),
+        ]
+    )
+    b_aug, a_aug = independent_exposure_augment(before, after, rng)
+    assert b_aug.shape == before.shape and a_aug.shape == after.shape
+    assert b_aug.dtype == np.float32 and a_aug.dtype == np.float32
+    assert 0.0 <= float(b_aug.min()) <= float(b_aug.max()) <= 1.0
+    assert 0.0 <= float(a_aug.min()) <= float(a_aug.max()) <= 1.0
+    # Scalar shift preserves monotonic ordering across RGB channels
+    assert float(a_aug[0].mean()) < float(a_aug[1].mean()) < float(a_aug[2].mean())
 
 
 def test_bitemporal_dataset_excludes_drop(model_fixtures: tuple[Path, Path]) -> None:
