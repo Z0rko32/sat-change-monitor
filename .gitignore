@@ -49,6 +49,7 @@ models/*.onnx
 models/*.ckpt
 models/*.bin
 *.tif
+!demo_cases/**/*.tif
 *.tiff
 *.jp2
 *.parquet
