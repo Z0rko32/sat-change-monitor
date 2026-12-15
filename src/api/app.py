@@ -81,12 +81,14 @@ def _default_threshold_for_mode(mode: TrackMode, config: ModelConfig | None) -> 
 
 
 def _load_optional_scl_mask(
-    after_path: Path, expected_shape: tuple[int, int]
+    raster_path: Path,
+    expected_shape: tuple[int, int],
+    fallback_name: str = "after_scl.tif",
 ) -> np.ndarray | None:
-    """Load Sentinel-2 SCL mask located next to after_path if present and shape matches."""
+    """Load Sentinel-2 SCL mask located next to raster_path if present and shape matches."""
     candidates = (
-        after_path.with_name(f"{after_path.stem}_scl{after_path.suffix}"),
-        after_path.parent / "after_scl.tif",
+        raster_path.with_name(f"{raster_path.stem}_scl{raster_path.suffix}"),
+        raster_path.parent / fallback_name,
     )
     for candidate in candidates:
         if candidate.is_file():
@@ -179,8 +181,16 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
         if req.threshold is not None
         else _default_threshold_for_mode(mode, config)
     )
+    expected_hw = (after_arr.shape[1], after_arr.shape[2])
+    before_scl_mask = (
+        _load_optional_scl_mask(
+            before_path, expected_hw, fallback_name="before_scl.tif"
+        )
+        if mode == "landscape"
+        else None
+    )
     scl_mask = (
-        _load_optional_scl_mask(after_path, (after_arr.shape[1], after_arr.shape[2]))
+        _load_optional_scl_mask(after_path, expected_hw, fallback_name="after_scl.tif")
         if mode == "landscape"
         else None
     )
@@ -194,6 +204,7 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
         threshold=threshold,
         cloud_pct=float(row["cloud_pct"]),
         scl_mask=scl_mask,
+        before_scl_mask=before_scl_mask,
     )
     return {
         "report": report.model_dump(),

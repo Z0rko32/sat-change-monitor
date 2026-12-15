@@ -188,3 +188,48 @@ def test_seasonality_filter_zeroes_pure_false_positive_mask(tmp_path: Path) -> N
     )
     assert report.polygons_count == 0
     assert report.changed_area_m2 == 0.0
+
+
+def test_analyze_change_computes_cloud_pct_from_before_and_after_scl(
+    tmp_path: Path,
+) -> None:
+    manifest_path = generate_synthetic_fixtures(out_dir=tmp_path, tile_size=64, seed=42)
+    df = pd.read_csv(manifest_path)
+    l_row = df[df["track"] == "landscape"].iloc[0]
+
+    with rasterio.open(l_row["before_path"]) as src:
+        h, w = src.height, src.width
+
+    prob = np.zeros((h, w), dtype=np.float32)
+    prob[10:36, 10:36] = 0.95
+
+    _, report_no_scl = analyze_change(
+        before_tif=l_row["before_path"],
+        after_tif=l_row["after_path"],
+        prob_mask=prob,
+        case_id=l_row["tile_id"],
+        mode="landscape",
+        threshold=0.25,
+        cloud_pct=0.0,
+    )
+
+    before_scl = np.full((h, w), 4, dtype=np.uint8)
+    after_scl = np.full((h, w), 4, dtype=np.uint8)
+    before_scl[10:20, 10:20] = 3  # 100 px cloud shadow on before
+    after_scl[20:30, 20:30] = 9  # 100 px high-prob cloud on after
+    # Total invalid union = 200 / 4096 = 4.883%
+
+    _, report = analyze_change(
+        before_tif=l_row["before_path"],
+        after_tif=l_row["after_path"],
+        prob_mask=prob,
+        case_id=l_row["tile_id"],
+        mode="landscape",
+        threshold=0.25,
+        cloud_pct=0.0,
+        scl_mask=after_scl,
+        before_scl_mask=before_scl,
+    )
+    assert report_no_scl.cloud_pct == 0.0
+    assert report.cloud_pct == 4.883
+    assert report.changed_area_m2 < report_no_scl.changed_area_m2
