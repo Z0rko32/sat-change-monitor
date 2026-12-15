@@ -33,6 +33,8 @@ def test_index_serves_leaflet_ui(api_client: TestClient) -> None:
     assert "Sat Change Monitor" in resp.text
     assert "leaflet" in resp.text.lower()
     assert "autoThreshold" in resp.text
+    assert "@media (max-width: 768px)" in resp.text
+    assert "invalidateSize" in resp.text
 
 
 def test_cases_include_bounds_wgs84(api_client: TestClient) -> None:
