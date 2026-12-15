@@ -31,10 +31,42 @@ def test_index_serves_leaflet_ui(api_client: TestClient) -> None:
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
     assert "Sat Change Monitor" in resp.text
-    assert "leaflet" in resp.text.lower()
-    assert "autoThreshold" in resp.text
-    assert "@media (max-width: 768px)" in resp.text
-    assert "invalidateSize" in resp.text
+    if 'id="root"' in resp.text:
+        assert "/assets/" in resp.text
+    else:
+        assert "leaflet" in resp.text.lower()
+        assert "autoThreshold" in resp.text
+        assert "@media (max-width: 768px)" in resp.text
+        assert "invalidateSize" in resp.text
+
+
+def test_index_and_assets_serve_built_react_spa(
+    api_client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dist_dir = tmp_path / "dist"
+    assets_dir = dist_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (dist_dir / "index.html").write_text(
+        '<!doctype html><title>Sat Change Monitor</title><div id="root"></div>'
+        '<script type="module" src="/assets/app.js"></script>',
+        encoding="utf-8",
+    )
+    (assets_dir / "app.js").write_text("console.log('ok');", encoding="utf-8")
+    monkeypatch.setattr(api_app_module, "FRONTEND_DIST_DIR", dist_dir)
+
+    resp_idx = api_client.get("/")
+    assert resp_idx.status_code == 200
+    assert 'id="root"' in resp_idx.text
+    assert "/assets/app.js" in resp_idx.text
+
+    resp_js = api_client.get("/assets/app.js")
+    assert resp_js.status_code == 200
+    assert "console.log('ok')" in resp_js.text
+
+    assert api_client.get("/assets/missing.js").status_code == 404
+    assert api_client.get("/assets/../index.html").status_code == 404
 
 
 def test_cases_include_bounds_wgs84(api_client: TestClient) -> None:

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import rasterio
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from src.analytics.pipeline import analyze_change
@@ -31,6 +31,7 @@ app = FastAPI(
 
 DEFAULT_MANIFEST_PATH = Path("tests/fixtures/generated/manifest.csv")
 DEFAULT_LANDSCAPE_THRESHOLD = 0.25
+FRONTEND_DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 STATIC_INDEX_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 
 
@@ -101,9 +102,21 @@ def _load_optional_scl_mask(
 
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
+    react_index = FRONTEND_DIST_DIR / "index.html"
+    if react_index.is_file():
+        return HTMLResponse(content=react_index.read_text(encoding="utf-8"))
     if not STATIC_INDEX_PATH.exists():
         raise HTTPException(status_code=404, detail="Web UI template not found")
     return HTMLResponse(content=STATIC_INDEX_PATH.read_text(encoding="utf-8"))
+
+
+@app.get("/assets/{asset_path:path}")
+def frontend_asset(asset_path: str) -> FileResponse:
+    assets_root = (FRONTEND_DIST_DIR / "assets").resolve()
+    target = (assets_root / asset_path).resolve()
+    if not target.is_relative_to(assets_root) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Frontend asset not found")
+    return FileResponse(target)
 
 
 @app.get("/health")
