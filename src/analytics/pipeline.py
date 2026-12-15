@@ -62,6 +62,21 @@ def _morph_clean(binary: np.ndarray) -> np.ndarray:
         return np.where((mask == 1) & (neighbors >= 1), 1, 0).astype(np.uint8)
 
 
+def _scl_invalid_mask(
+    scl_mask: np.ndarray | None,
+    before_scl_mask: np.ndarray | None,
+    expected_shape: tuple[int, int],
+) -> np.ndarray | None:
+    """Combine cloud/shadow pixels (SCL codes {3, 8, 9, 10}) from before and after masks."""
+    invalid: np.ndarray | None = None
+    codes = list(_SCL_CLOUD_SHADOW_CODES)
+    for mask in (before_scl_mask, scl_mask):
+        if mask is not None and mask.shape == expected_shape:
+            part = np.isin(mask, codes)
+            invalid = part if invalid is None else (invalid | part)
+    return invalid
+
+
 def _filter_mask_and_seasonality(
     prob_mask: np.ndarray,
     threshold: float,
@@ -70,6 +85,7 @@ def _filter_mask_and_seasonality(
     mode: TrackMode,
     cloud_mask: np.ndarray | None = None,
     scl_mask: np.ndarray | None = None,
+    before_scl_mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """Binarize probability map, mask clouds/shadows, and filter seasonal false positives."""
     clean_prob = np.nan_to_num(
@@ -80,8 +96,8 @@ def _filter_mask_and_seasonality(
     if cloud_mask is not None and cloud_mask.shape == binary.shape:
         binary = np.where(cloud_mask.astype(bool), 0, binary).astype(np.uint8)
 
-    if scl_mask is not None and scl_mask.shape == binary.shape:
-        invalid_scl = np.isin(scl_mask, list(_SCL_CLOUD_SHADOW_CODES))
+    invalid_scl = _scl_invalid_mask(scl_mask, before_scl_mask, binary.shape)
+    if invalid_scl is not None:
         binary = np.where(invalid_scl, 0, binary).astype(np.uint8)
 
     if (
@@ -126,6 +142,7 @@ def analyze_change(
     cloud_pct: float = 0.0,
     cloud_mask: np.ndarray | None = None,
     scl_mask: np.ndarray | None = None,
+    before_scl_mask: np.ndarray | None = None,
     simplify_tolerance_m: float = 0.0,
     report_path: str | Path | None = None,
 ) -> tuple[dict[str, Any], ChangeReport]:
@@ -164,6 +181,9 @@ def analyze_change(
         else None
     )
 
+    scl_invalid = _scl_invalid_mask(
+        scl_mask, before_scl_mask, (before.shape[1], before.shape[2])
+    )
     binary = _filter_mask_and_seasonality(
         prob_mask=prob_mask,
         threshold=threshold,
@@ -172,6 +192,7 @@ def analyze_change(
         mode=mode,
         cloud_mask=cloud_mask,
         scl_mask=scl_mask,
+        before_scl_mask=before_scl_mask,
     )
 
     effective_min_area_m2 = (
@@ -253,7 +274,11 @@ def analyze_change(
         "type": "FeatureCollection",
         "features": features,
     }
-    clamped_cloud = float(np.clip(cloud_pct, 0.0, 100.0))
+    clamped_cloud = (
+        round(float(scl_invalid.mean() * 100.0), 3)
+        if scl_invalid is not None
+        else float(np.clip(cloud_pct, 0.0, 100.0))
+    )
     report = ChangeReport(
         case_id=case_id,
         mode=mode,
