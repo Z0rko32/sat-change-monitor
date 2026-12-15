@@ -21,7 +21,9 @@ DEFAULT_LEVIR_SHARDS = (
     "data/train-00000-of-00005.parquet",
     "data/test-00000-of-00003.parquet",
 )
-DEFAULT_BURN2SCAR_URL = "https://zenodo.org/api/records/24397115/files/sample.zip/content"
+DEFAULT_BURN2SCAR_URL = (
+    "https://zenodo.org/api/records/24397115/files/sample.zip/content"
+)
 STAC_SEARCH_URL = "https://earth-search.aws.element84.com/v1/search"
 
 # Sentinel-2 L2A STAC asset keys mapped to contract band order [B02, B03, B04, B08, B11, B12]
@@ -78,31 +80,35 @@ def download_file(
     """Stream-download a file atomically via a .part temporary file."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and dest.stat().st_size > 0 and not force:
-        print(f"[fetch] Skip existing file: {dest} ({dest.stat().st_size / 1_048_576:.1f} MB)")
+        print(
+            f"[fetch] Skip existing file: {dest} ({dest.stat().st_size / 1_048_576:.1f} MB)"
+        )
         return dest
 
     tmp_path = dest.with_suffix(dest.suffix + ".part")
     print(f"[fetch] Downloading {url} -> {dest}")
-    with httpx.Client(follow_redirects=True, timeout=timeout) as client:
-        with client.stream("GET", url) as resp:
-            resp.raise_for_status()
-            total = int(resp.headers.get("content-length", "0"))
-            downloaded = 0
-            last_report_mb = -1
-            with tmp_path.open("wb") as f:
-                for chunk in resp.iter_bytes(chunk_size=1024 * 1024):
-                    if not chunk:
-                        continue
-                    f.write(chunk)
-                    downloaded += len(chunk)
-                    mb = downloaded // (50 * 1_048_576)
-                    if mb > last_report_mb and total > 0:
-                        last_report_mb = mb
-                        pct = (downloaded / total) * 100.0
-                        print(
-                            f"  ... {downloaded / 1_048_576:.1f} / "
-                            f"{total / 1_048_576:.1f} MB ({pct:.0f}%)"
-                        )
+    with (
+        httpx.Client(follow_redirects=True, timeout=timeout) as client,
+        client.stream("GET", url) as resp,
+    ):
+        resp.raise_for_status()
+        total = int(resp.headers.get("content-length", "0"))
+        downloaded = 0
+        last_report_mb = -1
+        with tmp_path.open("wb") as f:
+            for chunk in resp.iter_bytes(chunk_size=1024 * 1024):
+                if not chunk:
+                    continue
+                f.write(chunk)
+                downloaded += len(chunk)
+                mb = downloaded // (50 * 1_048_576)
+                if mb > last_report_mb and total > 0:
+                    last_report_mb = mb
+                    pct = (downloaded / total) * 100.0
+                    print(
+                        f"  ... {downloaded / 1_048_576:.1f} / "
+                        f"{total / 1_048_576:.1f} MB ({pct:.0f}%)"
+                    )
     tmp_path.replace(dest)
     print(f"[fetch] Saved {dest} ({dest.stat().st_size / 1_048_576:.1f} MB)")
     return dest
@@ -227,7 +233,9 @@ def _download_s2_crop(
         height = int(win.height)
         width = int(win.width)
         if height < 32 or width < 32:
-            raise RuntimeError(f"Cropped Sentinel-2 window too small: {(height, width)}")
+            raise RuntimeError(
+                f"Cropped Sentinel-2 window too small: {(height, width)}"
+            )
         bounds = ref_src.window_bounds(win)
         out_transform = from_bounds(*bounds, width=width, height=height)
 
@@ -327,7 +335,9 @@ def fetch_copernicus_pairs(
                 "after_id": after_item.get("id"),
                 "after_datetime": after_item.get("properties", {}).get("datetime"),
             }
-            (pair_dir / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+            (pair_dir / "metadata.json").write_text(
+                json.dumps(meta, indent=2), encoding="utf-8"
+            )
             print(f"[fetch] Saved Sentinel-2 L2A pair '{name}' -> {pair_dir}")
             ready_dirs.append(pair_dir)
         except Exception as exc:  # noqa: BLE001
@@ -379,19 +389,27 @@ def run_fetch(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fetch compact satellite dataset slices.")
-    parser.add_argument("--raw-dir", default="data/raw", help="Target directory for raw data")
+    parser = argparse.ArgumentParser(
+        description="Fetch compact satellite dataset slices."
+    )
+    parser.add_argument(
+        "--raw-dir", default="data/raw", help="Target directory for raw data"
+    )
     parser.add_argument(
         "--only",
         choices=("all", "levir", "burn2scar", "copernicus"),
         default="all",
         help="Fetch only a specific dataset subset",
     )
-    parser.add_argument("--force", action="store_true", help="Re-download existing files")
+    parser.add_argument(
+        "--force", action="store_true", help="Re-download existing files"
+    )
     parser.add_argument("--params", default="params.yaml", help="Path to params.yaml")
     args = parser.parse_args()
 
-    run_fetch(raw_dir=args.raw_dir, only=args.only, force=args.force, params_path=args.params)
+    run_fetch(
+        raw_dir=args.raw_dir, only=args.only, force=args.force, params_path=args.params
+    )
 
 
 if __name__ == "__main__":

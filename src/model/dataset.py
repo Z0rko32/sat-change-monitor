@@ -14,7 +14,9 @@ from src.contracts import TrackMode, validate_manifest_df, validate_split_df
 NormMode = Literal["uint8_div255", "s2_div10000", "minmax"]
 
 
-def normalize_tile(arr: np.ndarray, normalization: NormMode = "uint8_div255") -> np.ndarray:
+def normalize_tile(
+    arr: np.ndarray, normalization: NormMode = "uint8_div255"
+) -> np.ndarray:
     """Normalize CHW raster array into float32 [0.0, 1.0]."""
     x = arr.astype(np.float32)
     if normalization == "uint8_div255":
@@ -77,9 +79,13 @@ class BitemporalChangeDataset:
         validate_manifest_df(manifest_df)
         validate_split_df(split_df)
 
-        merged = manifest_df.merge(split_df[["tile_id", "split", "group_id"]], on="tile_id", how="inner")
+        merged = manifest_df.merge(
+            split_df[["tile_id", "split", "group_id"]], on="tile_id", how="inner"
+        )
         # Strictly exclude buffer ('drop') tiles and filter by requested split & track
-        filtered = merged[(merged["split"] == split) & (merged["track"] == track)].reset_index(drop=True)
+        filtered = merged[
+            (merged["split"] == split) & (merged["track"] == track)
+        ].reset_index(drop=True)
 
         self.df = filtered
         self.normalization: NormMode = normalization
@@ -107,7 +113,9 @@ class BitemporalChangeDataset:
         after_n = normalize_tile(after, self.normalization)
 
         if self.augment:
-            before_n, after_n, mask = sync_geometric_augment(before_n, after_n, mask, self.rng)
+            before_n, after_n, mask = sync_geometric_augment(
+                before_n, after_n, mask, self.rng
+            )
 
         x = np.concatenate([before_n, after_n], axis=0).astype(np.float32)
         y = mask[np.newaxis, :, :].astype(np.float32)

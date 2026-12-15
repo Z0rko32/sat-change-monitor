@@ -102,12 +102,12 @@ def generate_synthetic_fixtures(
         origin_y = 5_230_000.0
 
         before = np.zeros((6, tile_size, tile_size), dtype=np.uint16)
-        before[0] = 600   # B02 Blue
-        before[1] = 800   # B03 Green
-        before[2] = 600   # B04 Red
+        before[0] = 600  # B02 Blue
+        before[1] = 800  # B03 Green
+        before[2] = 600  # B04 Red
         before[3] = 3500  # B08 NIR (healthy vegetation)
         before[4] = 1600  # B11 SWIR1
-        before[5] = 900   # B12 SWIR2
+        before[5] = 900  # B12 SWIR2
         before += rng.integers(0, 60, size=before.shape, dtype=np.uint16)
 
         after = before.copy()
@@ -116,7 +116,7 @@ def generate_synthetic_fixtures(
         # Inject a 12x12 pixel burn scar (120m x 120m = 14,400 m^2 = 1.44 ha)
         r0, c0 = 20 + idx * 3, 20 + idx * 3
         after[2, r0 : r0 + 12, c0 : c0 + 12] = 1800  # Red up
-        after[3, r0 : r0 + 12, c0 : c0 + 12] = 900   # NIR drop
+        after[3, r0 : r0 + 12, c0 : c0 + 12] = 900  # NIR drop
         after[5, r0 : r0 + 12, c0 : c0 + 12] = 2800  # SWIR2 up -> strong dNBR
         mask[r0 : r0 + 12, c0 : c0 + 12] = 1
 

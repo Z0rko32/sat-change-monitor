@@ -84,7 +84,9 @@ def test_analyze_buildings_and_landscape(api_client: TestClient) -> None:
     assert p_lnd["report"]["polygons_count"] >= 1
     assert p_lnd["report"]["mean_dnbr"] is not None
 
-    assert api_client.post("/analyze", json={"case_id": "missing_id"}).status_code == 404
+    assert (
+        api_client.post("/analyze", json={"case_id": "missing_id"}).status_code == 404
+    )
 
 
 def test_tiled_predict_scene_multi_window() -> None:
@@ -126,11 +128,20 @@ def test_health_reports_model_backend(
         weights_path=str(weights_file),
     )
 
-    monkeypatch.setattr(api_inference_module.model_infer, "predict_tile", lambda *a, **kw: None, raising=False)
-    monkeypatch.setattr(api_inference_module.importlib.util, "find_spec", lambda name: object())
+    monkeypatch.setattr(
+        api_inference_module.model_infer,
+        "predict_tile",
+        lambda *a, **kw: None,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        api_inference_module.importlib.util, "find_spec", lambda name: object()
+    )
     assert detect_model_backend(unet_cfg) == "unet"
 
-    monkeypatch.setattr(api_inference_module.importlib.util, "find_spec", lambda name: None)
+    monkeypatch.setattr(
+        api_inference_module.importlib.util, "find_spec", lambda name: None
+    )
     assert detect_model_backend(unet_cfg) == "dummy"
 
 
@@ -148,6 +159,8 @@ def test_analyze_uses_config_threshold_when_omitted(
     assert resp_default.status_code == 200
     assert resp_default.json()["report"]["threshold"] == pytest.approx(0.65)
 
-    resp_override = api_client.post("/analyze", json={"case_id": bld_id, "threshold": 0.35})
+    resp_override = api_client.post(
+        "/analyze", json={"case_id": bld_id, "threshold": 0.35}
+    )
     assert resp_override.status_code == 200
     assert resp_override.json()["report"]["threshold"] == pytest.approx(0.35)

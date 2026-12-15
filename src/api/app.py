@@ -47,7 +47,9 @@ def _resolve_manifest_path() -> Path:
     if not DEFAULT_MANIFEST_PATH.exists():
         from tests.fixtures.generate_fixtures import generate_synthetic_fixtures
 
-        generate_synthetic_fixtures(out_dir=DEFAULT_MANIFEST_PATH.parent, tile_size=64, seed=42)
+        generate_synthetic_fixtures(
+            out_dir=DEFAULT_MANIFEST_PATH.parent, tile_size=64, seed=42
+        )
     return DEFAULT_MANIFEST_PATH
 
 
@@ -116,7 +118,9 @@ def get_case_image(case_id: str, stage: Literal["before", "after"]) -> Response:
     row = _find_case_row(case_id)
     tif_path = Path(row[f"{stage}_path"])
     if not tif_path.exists():
-        raise HTTPException(status_code=404, detail=f"Raster for '{case_id}' ({stage}) not found")
+        raise HTTPException(
+            status_code=404, detail=f"Raster for '{case_id}' ({stage}) not found"
+        )
     mode: TrackMode = row["track"]
     png_bytes = render_geotiff_png(tif_path, mode=mode)
     return Response(content=png_bytes, media_type="image/png")
@@ -130,7 +134,9 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
     after_path = Path(row["after_path"])
 
     if not before_path.exists() or not after_path.exists():
-        raise HTTPException(status_code=404, detail=f"Raster files missing for '{req.case_id}'")
+        raise HTTPException(
+            status_code=404, detail=f"Raster files missing for '{req.case_id}'"
+        )
 
     with rasterio.open(before_path) as src_b, rasterio.open(after_path) as src_a:
         before_arr = src_b.read()

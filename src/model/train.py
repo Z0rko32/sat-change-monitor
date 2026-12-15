@@ -75,13 +75,17 @@ def save_error_gallery(
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    ranked = sorted(samples, key=lambda s: float(s.get("error_rate", 0.0)), reverse=True)[:max_items]
+    ranked = sorted(
+        samples, key=lambda s: float(s.get("error_rate", 0.0)), reverse=True
+    )[:max_items]
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
     if not ranked:
         fig, ax = plt.subplots(1, 1, figsize=(6, 2))
-        ax.text(0.5, 0.5, "No samples available for error gallery", ha="center", va="center")
+        ax.text(
+            0.5, 0.5, "No samples available for error gallery", ha="center", va="center"
+        )
         ax.axis("off")
         fig.savefig(out, dpi=120, bbox_inches="tight")
         plt.close(fig)
@@ -108,7 +112,9 @@ def save_error_gallery(
             if row_idx == 0:
                 ax.set_title(titles[col_idx], fontsize=10)
             if col_idx == 0:
-                ax.set_ylabel(f"{item['tile_id']}\nerr={item['error_rate']:.3f}", fontsize=8)
+                ax.set_ylabel(
+                    f"{item['tile_id']}\nerr={item['error_rate']:.3f}", fontsize=8
+                )
 
     fig.tight_layout()
     fig.savefig(out, dpi=130, bbox_inches="tight")
@@ -171,29 +177,59 @@ def train_model(
 
     normalization: NormMode = "uint8_div255" if track == "buildings" else "s2_div10000"
     train_ds = BitemporalChangeDataset(
-        manifest_path, split_path, split="train", track=track, normalization=normalization, augment=True, seed=seed
+        manifest_path,
+        split_path,
+        split="train",
+        track=track,
+        normalization=normalization,
+        augment=True,
+        seed=seed,
     )
     val_ds = BitemporalChangeDataset(
-        manifest_path, split_path, split="val", track=track, normalization=normalization, augment=False, seed=seed
+        manifest_path,
+        split_path,
+        split="val",
+        track=track,
+        normalization=normalization,
+        augment=False,
+        seed=seed,
     )
     test_ds = BitemporalChangeDataset(
-        manifest_path, split_path, split="test", track=track, normalization=normalization, augment=False, seed=seed
+        manifest_path,
+        split_path,
+        split="test",
+        track=track,
+        normalization=normalization,
+        augment=False,
+        seed=seed,
     )
     if len(train_ds) == 0 or len(val_ds) == 0:
-        raise ValueError(f"Empty train ({len(train_ds)}) or val ({len(val_ds)}) dataset for track='{track}'")
+        raise ValueError(
+            f"Empty train ({len(train_ds)}) or val ({len(val_ds)}) dataset for track='{track}'"
+        )
 
     sample_x, _, _ = train_ds[0]
     in_channels = int(sample_x.shape[0])
     tile_size = int(sample_x.shape[1])
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0)
+    train_loader = DataLoader(
+        train_ds, batch_size=batch_size, shuffle=True, num_workers=0
+    )
     val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=0)
-    test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=0) if len(test_ds) > 0 else None
+    test_loader = (
+        DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=0)
+        if len(test_ds) > 0
+        else None
+    )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = build_unet_model(encoder_name=encoder, in_channels=in_channels, encoder_weights=encoder_weights).to(device)
+    model = build_unet_model(
+        encoder_name=encoder, in_channels=in_channels, encoder_weights=encoder_weights
+    ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(epochs, 1))
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(epochs, 1)
+    )
     scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda"))
 
     weights_out = Path(out_weights)
@@ -346,7 +382,9 @@ def train_model(
             }
         )
 
-        gallery_out = save_error_gallery(gallery_samples, error_gallery_path, threshold=best_th)
+        gallery_out = save_error_gallery(
+            gallery_samples, error_gallery_path, threshold=best_th
+        )
 
         cfg = ModelConfig(
             mode=track,
@@ -376,10 +414,14 @@ def train_model(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train U-Net change detection model with MLflow.")
+    parser = argparse.ArgumentParser(
+        description="Train U-Net change detection model with MLflow."
+    )
     parser.add_argument("--manifest", required=True, help="Path to manifest.csv")
     parser.add_argument("--split", required=True, help="Path to split.csv")
-    parser.add_argument("--track", default="buildings", choices=["buildings", "landscape"])
+    parser.add_argument(
+        "--track", default="buildings", choices=["buildings", "landscape"]
+    )
     parser.add_argument("--encoder", default="resnet34")
     parser.add_argument("--no-pretrained", action="store_true")
     parser.add_argument("--epochs", type=int, default=15)
