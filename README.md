@@ -46,7 +46,7 @@ sat-change-monitor/
 │   ├── src/analytics/             # Спектральные индексы, SCL-маски, GeoJSON, площади UTM
 │   ├── models/config.json         # Конфиг модели (+ models/best.pt из v0.2-weights)
 │   ├── demo_cases/                # 8 предзагруженных кейсов (manifest.csv + GeoTIFF)
-│   ├── requirements.txt           # Лёгкие зависимости API и геоаналитики
+│   ├── pyproject.toml             # Конфигурационный файл проекта
 │   ├── Dockerfile                 # Контейнер сервиса (python:3.11-slim + PyTorch CPU)
 │   └── docker-compose.yml         # Запуск сервиса на порту 8000
 │
@@ -58,7 +58,6 @@ sat-change-monitor/
     ├── dvc.yaml, dvc.lock, params.yaml  # Воспроизводимый DVC-конвейер (fetch→tile→split→train)
     ├── tests/                     # 46 автотестов (smoke, no_leakage, tiling, model, analytics, api)
     ├── .github/workflows/ci.yml   # GitHub Actions (ruff + pytest)
-    └── requirements-{data,ml,dev}.txt   # Зависимости для data/DVC, PyTorch/MLflow и CI
 ```
 
 ---
@@ -87,7 +86,7 @@ docker compose up --build
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -e ".[dev]"
 ruff check .
 ruff format --check .
 pytest -v

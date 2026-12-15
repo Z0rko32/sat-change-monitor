@@ -1,5 +1,0 @@
-# Optional data ingestion & DVC dependencies for feat/data-tiling (not required for lightweight CI)
-pyarrow>=15.0,<25.0
-Pillow>=10.0,<12.0
-PyYAML>=6.0,<7.0
-dvc>=3.50,<4.0
