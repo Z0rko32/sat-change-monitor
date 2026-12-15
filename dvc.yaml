@@ -6,18 +6,18 @@ stages:
     params:
       - fetch
     outs:
-      - data/raw/fetch_summary.json
+      - ${fetch.raw_dir}/fetch_summary.json
 
   tile:
-    cmd: python -m src.data.tiling --raw-dir ${tiling.raw_dir} --processed-dir ${tiling.processed_dir} --manifest ${tiling.manifest_path}
+    cmd: python -m src.data.tiling --raw-dir ${fetch.raw_dir} --processed-dir ${tiling.processed_dir} --manifest ${tiling.manifest_path}
     deps:
       - src/data/tiling.py
       - src/contracts.py
-      - data/raw/fetch_summary.json
+      - ${fetch.raw_dir}/fetch_summary.json
     params:
       - tiling
     outs:
-      - data/processed/manifest.csv
+      - ${tiling.manifest_path}
 
   split:
     cmd: python -m src.geo.split --manifest ${split.manifest_path} --out ${split.out} --report ${split.report}
@@ -28,9 +28,10 @@ stages:
     params:
       - split
     outs:
-      - data/splits/split.csv
+      - ${split.out}
     metrics:
-      - reports/split_report.json
+      - ${split.report}:
+          cache: false
 
   train:
     cmd: >-
@@ -45,6 +46,7 @@ stages:
       --seed ${train.seed}
       --out-weights ${train.out_weights}
       --out-config ${train.out_config}
+      --report ${train.report}
       --error-gallery ${train.error_gallery}
       --experiment ${train.experiment}
     deps:
@@ -60,4 +62,7 @@ stages:
       - ${train.out_config}:
           cache: false
       - ${train.error_gallery}:
+          cache: false
+    metrics:
+      - ${train.report}:
           cache: false

@@ -18,7 +18,6 @@ fetch:
       max_cloud_cover: 15
 
 tiling:
-  raw_dir: data/raw
   processed_dir: data/processed
   manifest_path: data/processed/manifest.csv
   tile_size: 256
@@ -49,5 +48,6 @@ train:
   seed: 42
   out_weights: models/best.pt
   out_config: models/config.json
+  report: reports/train_report.json
   error_gallery: reports/error_gallery.png
   experiment: sat-change-monitor

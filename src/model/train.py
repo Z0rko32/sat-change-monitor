@@ -176,6 +176,7 @@ def train_model(
     threshold_beta: float = 0.85,
     out_weights: str | Path = "models/best.pt",
     out_config: str | Path = "models/config.json",
+    report_path: str | Path = "reports/train_report.json",
     error_gallery_path: str | Path = "reports/error_gallery.png",
     experiment_name: str = "sat-change-monitor",
     seed: int = 42,
@@ -446,12 +447,57 @@ def train_model(
         mlflow.log_artifact(str(cfg_out))
         mlflow.log_artifact(str(gallery_out))
 
+        report: dict[str, Any] = {
+            "track": track,
+            "architecture": "unet",
+            "encoder": encoder,
+            "encoder_weights": encoder_weights,
+            "in_channels": in_channels,
+            "tile_size": tile_size,
+            "epochs": epochs,
+            "batch_size": batch_size,
+            "lr": lr,
+            "weight_decay": weight_decay,
+            "encoder_lr_scale": encoder_lr_scale,
+            "patience": patience,
+            "threshold_beta": threshold_beta,
+            "seed": seed,
+            "device": str(device),
+            "datasets": {
+                "train_tiles": len(train_ds),
+                "val_tiles": len(val_ds),
+                "test_tiles": len(test_ds),
+                "used_for_test": "test" if test_loader is not None else "val",
+            },
+            "best_threshold": best_th,
+            "best_val_iou": round(float(best_val_iou), 4),
+            "val_metrics": best_val_metrics,
+            "test_metrics": test_metrics,
+            "artifacts": {
+                "weights_path": str(weights_out).replace("\\", "/"),
+                "config_path": str(out_config).replace("\\", "/"),
+                "error_gallery": str(error_gallery_path).replace("\\", "/"),
+                "report_path": str(report_path).replace("\\", "/"),
+            },
+            "inputs": {
+                "manifest": Path(manifest_path).as_posix(),
+                "split": Path(split_path).as_posix(),
+            },
+        }
+        report_out = Path(report_path)
+        report_out.parent.mkdir(parents=True, exist_ok=True)
+        report_out.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        mlflow.log_artifact(str(report_out))
+
     return {
         "best_threshold": best_th,
         "val_metrics": best_val_metrics,
         "test_metrics": test_metrics,
         "weights_path": str(weights_out),
         "config_path": str(out_config),
+        "report_path": str(report_path),
         "error_gallery": str(error_gallery_path),
     }
 
@@ -476,6 +522,7 @@ def main() -> None:
     parser.add_argument("--threshold-beta", type=float, default=0.85)
     parser.add_argument("--out-weights", default="models/best.pt")
     parser.add_argument("--out-config", default="models/config.json")
+    parser.add_argument("--report", default="reports/train_report.json")
     parser.add_argument("--error-gallery", default="reports/error_gallery.png")
     parser.add_argument("--experiment", default="sat-change-monitor")
     parser.add_argument("--seed", type=int, default=42)
@@ -496,6 +543,7 @@ def main() -> None:
         threshold_beta=args.threshold_beta,
         out_weights=args.out_weights,
         out_config=args.out_config,
+        report_path=args.report,
         error_gallery_path=args.error_gallery,
         experiment_name=args.experiment,
         seed=args.seed,

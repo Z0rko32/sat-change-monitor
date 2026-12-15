@@ -1,0 +1,89 @@
+{
+  "n_tiles": 1727,
+  "n_active": 1473,
+  "n_groups": 441,
+  "ratios_active": {
+    "train": 0.6477,
+    "val": 0.1758,
+    "test": 0.1765
+  },
+  "params": {
+    "seed": 42,
+    "seed_used": 59,
+    "seed_search": 25,
+    "n_splits": 20,
+    "folds": {
+      "train": 14,
+      "val": 3,
+      "test": 3
+    },
+    "target_ratios": {
+      "train": 0.7,
+      "val": 0.15,
+      "test": 0.15
+    },
+    "ratios_before_drop": {
+      "train": 0.6995,
+      "val": 0.15,
+      "test": 0.1506
+    },
+    "block_size": 3,
+    "buffer": 1,
+    "min_change_frac": 0.001
+  },
+  "splits": {
+    "train": {
+      "tiles": 954,
+      "share_pct": 55.24,
+      "has_change_tiles": 432,
+      "has_change_pct": 45.28,
+      "groups": 310
+    },
+    "val": {
+      "tiles": 259,
+      "share_pct": 15.0,
+      "has_change_tiles": 113,
+      "has_change_pct": 43.63,
+      "groups": 63
+    },
+    "test": {
+      "tiles": 260,
+      "share_pct": 15.06,
+      "has_change_tiles": 114,
+      "has_change_pct": 43.85,
+      "groups": 67
+    },
+    "drop": {
+      "tiles": 254,
+      "share_pct": 14.71,
+      "has_change_tiles": 94,
+      "has_change_pct": 37.01,
+      "groups": 108
+    }
+  },
+  "tracks": {
+    "buildings": {
+      "train": 798,
+      "val": 229,
+      "test": 225,
+      "drop": 248
+    },
+    "landscape": {
+      "train": 156,
+      "val": 30,
+      "test": 35,
+      "drop": 6
+    }
+  },
+  "checks": {
+    "no_group_leakage": "passed",
+    "no_grid_adjacency_leakage": "passed",
+    "split_contract": "passed"
+  },
+  "audit": {
+    "errors": 0,
+    "warnings": 0,
+    "issues": []
+  },
+  "manifest": "data/processed/manifest.csv"
+}
