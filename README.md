@@ -10,9 +10,9 @@
 
 1. **`buildings` (CV change detection «до / после»)**
    * **Данные:** срез `blanchon/LEVIR_CDPlus` (`GSD = 0.5 м/px`, `EPSG:32614`), нарезка тайлами `256×256` с перекрытием `25%`.
-   * **Модель:** `U-Net` (`segmentation-models-pytorch`, энкодер `ResNet34`, 6 каналов `[before_RGB, after_RGB]`), трекинг в MLflow, подбор порога по `F0.85` (`threshold = 0.60`).
-   * **Метрики v3:** `Val F1 = 0.8693`, `Test(640) F1 = 0.7412`, `IoU = 0.5889`, `Precision = 0.7373`, `Recall = 0.7452`.
-   * **Веса:** `models/best.pt` (~98 МБ) хранятся в GitHub Release `v0.2-weights` (не в Git).
+   * **Модель:** `U-Net` (`segmentation-models-pytorch`, энкодер `ResNet34`, 6 каналов `[before_RGB, after_RGB]`), трекинг в MLflow, подбор порога по `F0.85` (`threshold = 0.55`).
+   * **Метрики (`dvc repro`, v3.1):** `Val F1 = 0.7615`, `Test(225) F1 = 0.7826`, `IoU = 0.6429`, `Precision = 0.7979`, `Recall = 0.7679`.
+   * **Веса:** `models/best.pt` (~98 МБ) хранятся в GitHub Release `v0.3-weights` (не в Git) и автоматически скачиваются при сборке Docker.
 
 2. **`landscape` (мультиспектр Sentinel-2 и индексы)**
    * **Данные:** `neet1797/burn2scar` + 2 реальные пары Sentinel-2 L2A «до / после» через Copernicus STAC API (пожары Rhodes и Maui 2023, `GSD = 10 м/px`, каналы `B02, B03, B04, B08, B11, B12` + `SCL`).
@@ -23,7 +23,7 @@
 
 ## Команда, роли и ветки
 
-Работа ведётся через Pull Request в ветку `main`. Перед слиянием в GitHub Actions запускаются `ruff check .`, `ruff format --check .` и `pytest -v` (46 тестов).
+Работа ведётся через Pull Request в ветку `main`. Перед слиянием в GitHub Actions запускаются `ruff check .`, `ruff format --check .` и `pytest -v` (47 тестов).
 
 | Участник | Ветка | Зона ответственности |
 | :--- | :--- | :--- |
@@ -41,22 +41,24 @@
 sat-change-monitor/
 ├── [PROD / Runtime в Docker]
 │   ├── src/contracts.py           # Единые Pydantic-схемы и валидаторы
-│   ├── src/api/                   # FastAPI-сервис (/health, /cases, /analyze) и Leaflet UI
+│   ├── src/api/                   # FastAPI-сервис (/health, /cases, /analyze) + fallback UI
+│   ├── frontend/                  # React + TS + Tailwind + Vite SPA (локальный Leaflet)
 │   ├── src/model/infer.py         # Загрузка весов и инференс U-Net на тайле
 │   ├── src/analytics/             # Спектральные индексы, SCL-маски, GeoJSON, площади UTM
-│   ├── models/config.json         # Конфиг модели (+ models/best.pt из v0.2-weights)
+│   ├── models/config.json         # Конфиг модели (+ models/best.pt из v0.3-weights)
 │   ├── demo_cases/                # 8 предзагруженных кейсов (manifest.csv + GeoTIFF)
 │   ├── pyproject.toml             # Конфигурационный файл проекта
-│   ├── Dockerfile                 # Контейнер сервиса (python:3.11-slim + PyTorch CPU)
+│   ├── Dockerfile                 # Multi-stage сборка (node:20-alpine + python:3.11-slim)
 │   └── docker-compose.yml         # Запуск сервиса на порту 8000
 │
 └── [DEV / Данные, обучение, CI]
     ├── src/data/                  # fetch.py, tiling.py — загрузка и нарезка 256×256
     ├── src/geo/split.py           # Блочный сплит без пространственных утечек
-    ├── src/model/train.py         # Обучение U-Net + MLflow + подбор порога
+    ├── src/model/train.py         # Обучение U-Net + MLflow + train_report.json
     ├── src/model/dataset.py       # 6-канальный Dataset и аугментации
     ├── dvc.yaml, dvc.lock, params.yaml  # Воспроизводимый DVC-конвейер (fetch→tile→split→train)
-    ├── tests/                     # 46 автотестов (smoke, no_leakage, tiling, model, analytics, api)
+    ├── reports/                   # split_report.json, train_report.json, error_gallery.png
+    ├── tests/                     # 47 автотестов (smoke, no_leakage, tiling, model, analytics, api)
     ├── .github/workflows/ci.yml   # GitHub Actions (ruff + pytest)
 ```
 
@@ -64,7 +66,7 @@ sat-change-monitor/
 
 ## Запуск в Docker и требования к ресурсам
 
-Перед сборкой убедитесь, что `models/best.pt` скачан из [Release `v0.2-weights`](https://github.com/Z0rko32/sat-change-monitor/releases/tag/v0.2-weights) в папку `models/` (97.9 МБ).
+При сборке Docker веса `models/best.pt` автоматически скачиваются из [Release `v0.3-weights`](https://github.com/Z0rko32/sat-change-monitor/releases/tag/v0.3-weights) (97.9 МБ), если отсутствуют локально.
 
 ```bash
 docker compose up --build

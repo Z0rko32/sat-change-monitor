@@ -5,8 +5,8 @@ stages:
     deps:
     - path: src/data/fetch.py
       hash: md5
-      md5: 16ce80b25e9522234cd7aab841df1677
-      size: 14020
+      md5: 58ddde86088a6af418811c8871a5f6ad
+      size: 14522
     params:
       params.yaml:
         fetch:
@@ -39,28 +39,27 @@ stages:
     outs:
     - path: data/raw/fetch_summary.json
       hash: md5
-      md5: 1eca0cb6881c6229a53572c9d8a3b21a
-      size: 331
+      md5: afd2d20bdf8ee1de1a56c883920b48c8
+      size: 342
   tile:
     cmd: python -m src.data.tiling --raw-dir data/raw --processed-dir 
       data/processed --manifest data/processed/manifest.csv
     deps:
     - path: data/raw/fetch_summary.json
       hash: md5
-      md5: 1eca0cb6881c6229a53572c9d8a3b21a
-      size: 331
+      md5: afd2d20bdf8ee1de1a56c883920b48c8
+      size: 342
     - path: src/contracts.py
       hash: md5
       md5: eafc6df9c83bc90d08d7fb724b0ee432
       size: 4518
     - path: src/data/tiling.py
       hash: md5
-      md5: ccb55baa43529c4990a22c35ca6210c2
-      size: 22166
+      md5: 6662c1fff8dbc3751cf56360be980b4c
+      size: 23491
     params:
       params.yaml:
         tiling:
-          raw_dir: data/raw
           processed_dir: data/processed
           manifest_path: data/processed/manifest.csv
           tile_size: 256
@@ -74,24 +73,24 @@ stages:
     outs:
     - path: data/processed/manifest.csv
       hash: md5
-      md5: 23e02bb43371aa730c2b1ea0ad5856ae
-      size: 610005
+      md5: 51b14ae1fe4a06e34608af8115f08a5a
+      size: 611733
   split:
     cmd: python -m src.geo.split --manifest data/processed/manifest.csv --out 
       data/splits/split.csv --report reports/split_report.json
     deps:
     - path: data/processed/manifest.csv
       hash: md5
-      md5: 23e02bb43371aa730c2b1ea0ad5856ae
-      size: 610005
+      md5: 51b14ae1fe4a06e34608af8115f08a5a
+      size: 611733
     - path: src/contracts.py
       hash: md5
       md5: eafc6df9c83bc90d08d7fb724b0ee432
       size: 4518
     - path: src/geo/split.py
       hash: md5
-      md5: daac86142cc58e402dc645588f953582
-      size: 21539
+      md5: f6aafd2de9e9626965a7626c81f69a1c
+      size: 22109
     params:
       params.yaml:
         split:
@@ -106,9 +105,68 @@ stages:
     outs:
     - path: data/splits/split.csv
       hash: md5
-      md5: ebaa031608a99bf7a2ab687c4015d3f9
-      size: 115493
+      md5: 79cdbaa451145f51ed3ac75d7b2a4951
+      size: 117221
     - path: reports/split_report.json
       hash: md5
-      md5: cea7cc65ed008c594f359d5c48496a04
-      size: 1639
+      md5: 7ffa08bd318c4404b2117b484db2c497
+      size: 1727
+  train:
+    cmd: python -m src.model.train --manifest data/processed/manifest.csv 
+      --split data/splits/split.csv --track buildings --encoder resnet34 
+      --epochs 25 --batch-size 16 --lr 0.0005 --seed 42 --out-weights 
+      models/best.pt --out-config models/config.json --report 
+      reports/train_report.json --error-gallery reports/error_gallery.png 
+      --experiment sat-change-monitor
+    deps:
+    - path: data/processed/manifest.csv
+      hash: md5
+      md5: 51b14ae1fe4a06e34608af8115f08a5a
+      size: 611733
+    - path: data/splits/split.csv
+      hash: md5
+      md5: 79cdbaa451145f51ed3ac75d7b2a4951
+      size: 117221
+    - path: src/contracts.py
+      hash: md5
+      md5: eafc6df9c83bc90d08d7fb724b0ee432
+      size: 4518
+    - path: src/model/dataset.py
+      hash: md5
+      md5: 8e8537264fb19c6a5fa36d9f8b21d9d0
+      size: 5003
+    - path: src/model/train.py
+      hash: md5
+      md5: 12cc1d49e72e5f39f7b5e177d9f3fa4f
+      size: 20706
+    params:
+      params.yaml:
+        train:
+          track: buildings
+          encoder: resnet34
+          epochs: 25
+          batch_size: 16
+          lr: 0.0005
+          seed: 42
+          out_weights: models/best.pt
+          out_config: models/config.json
+          report: reports/train_report.json
+          error_gallery: reports/error_gallery.png
+          experiment: sat-change-monitor
+    outs:
+    - path: models/best.pt
+      hash: md5
+      md5: bde423f25a672375897dd684a8d39025
+      size: 97941176
+    - path: models/config.json
+      hash: md5
+      md5: e594bff90db16ad8ba5bec6d550ce153
+      size: 217
+    - path: reports/error_gallery.png
+      hash: md5
+      md5: a7a18ff310ae5cc87263a29f9d78e6ce
+      size: 2704614
+    - path: reports/train_report.json
+      hash: md5
+      md5: 88b60bb7517af58ab65f8ee415e97388
+      size: 1232

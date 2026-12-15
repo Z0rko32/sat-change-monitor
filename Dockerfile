@@ -27,7 +27,7 @@ RUN apt-get update \
 COPY src ./src
 COPY --from=frontend-builder /frontend/dist ./frontend/dist
 COPY models ./models
-ARG WEIGHTS_URL=https://github.com/Z0rko32/sat-change-monitor/releases/download/v0.2-weights/best.pt
+ARG WEIGHTS_URL=https://github.com/Z0rko32/sat-change-monitor/releases/download/v0.3-weights/best.pt
 RUN python -c "import os, urllib.request; p = 'models/best.pt'; print('Using local', p) if os.path.exists(p) else (print('Downloading', os.environ['WEIGHTS_URL']), urllib.request.urlretrieve(os.environ['WEIGHTS_URL'], p))"
 COPY demo_cases ./demo_cases
 COPY tests/fixtures ./tests/fixtures
