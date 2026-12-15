@@ -2,7 +2,7 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    SAT_MANIFEST_PATH=/app/tests/fixtures/generated/manifest.csv
+    SAT_MANIFEST_PATH=/app/demo_cases/manifest.csv
 
 WORKDIR /app
 
@@ -18,6 +18,7 @@ RUN apt-get update \
 
 COPY src ./src
 COPY models ./models
+COPY demo_cases ./demo_cases
 COPY tests/fixtures ./tests/fixtures
 
 RUN python -m tests.fixtures.generate_fixtures

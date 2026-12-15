@@ -23,6 +23,10 @@ from src.analytics.indices import (
 from src.contracts import ChangeReport, TrackMode, save_report_json
 
 _SCL_CLOUD_SHADOW_CODES = {3, 8, 9, 10}
+DEFAULT_MIN_AREA_M2: dict[TrackMode, float] = {
+    "buildings": 25.0,
+    "landscape": 500.0,
+}
 
 
 def _utm_crs_for_lonlat(lon: float, lat: float) -> CRS:
@@ -94,8 +98,7 @@ def _filter_mask_and_seasonality(
         dndvi = compute_dndvi(ndvi_b, ndvi_a)
 
         plausible_change = (dnbr > 0.05) | (dndvi < -0.05)
-        if np.any(plausible_change & (binary == 1)):
-            binary = np.where((binary == 1) & plausible_change, 1, 0).astype(np.uint8)
+        binary = np.where((binary == 1) & plausible_change, 1, 0).astype(np.uint8)
 
     return _morph_clean(binary)
 
@@ -119,7 +122,7 @@ def analyze_change(
     case_id: str,
     mode: TrackMode = "buildings",
     threshold: float = 0.5,
-    min_area_m2: float = 1.0,
+    min_area_m2: float | None = None,
     cloud_pct: float = 0.0,
     cloud_mask: np.ndarray | None = None,
     scl_mask: np.ndarray | None = None,
@@ -171,6 +174,15 @@ def analyze_change(
         scl_mask=scl_mask,
     )
 
+    effective_min_area_m2 = (
+        min_area_m2 if min_area_m2 is not None else DEFAULT_MIN_AREA_M2[mode]
+    )
+    to_wgs_from_area = (
+        to_wgs84
+        if area_crs == src_crs_obj
+        else Transformer.from_crs(area_crs, wgs84, always_xy=True)
+    )
+
     features: list[dict[str, Any]] = []
     total_changed_m2 = 0.0
 
@@ -189,14 +201,9 @@ def analyze_change(
             continue
 
         area_m2 = float(geom_area.area)
-        if area_m2 < min_area_m2:
+        if area_m2 < effective_min_area_m2:
             continue
 
-        to_wgs_from_area = (
-            to_wgs84
-            if area_crs == src_crs_obj
-            else Transformer.from_crs(area_crs, wgs84, always_xy=True)
-        )
         geom_wgs = shapely_transform(to_wgs_from_area.transform, geom_area)
         if not geom_wgs.is_valid:
             geom_wgs = geom_wgs.buffer(0)

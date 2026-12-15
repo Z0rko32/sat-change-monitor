@@ -234,6 +234,11 @@ def tile_bitemporal_scene(
             write_geotiff(before_path, b_tile, crs=crs, transform=tile_transform)
             write_geotiff(after_path, a_tile, crs=crs, transform=tile_transform)
 
+            if scl_after is not None:
+                scl_tile = scl_after[y0 : y0 + th, x0 : x0 + tw].astype(np.uint8)
+                scl_path = scene_dir / f"{tile_id}_after_scl.tif"
+                write_geotiff(scl_path, scl_tile, crs=crs, transform=tile_transform)
+
             mask_path_str = ""
             if mask is not None:
                 m_tile = (mask[y0 : y0 + th, x0 : x0 + tw] > 0).astype(np.uint8)

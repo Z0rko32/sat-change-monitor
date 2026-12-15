@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 import pandas as pd
 import rasterio
 from fastapi import FastAPI, HTTPException
@@ -20,7 +21,7 @@ from src.api.inference import (
     raster_bounds_wgs84,
     render_geotiff_png,
 )
-from src.contracts import TrackMode, validate_manifest_df
+from src.contracts import ModelConfig, TrackMode, validate_manifest_df
 
 app = FastAPI(
     title="Satellite Change Monitor API",
@@ -29,6 +30,7 @@ app = FastAPI(
 )
 
 DEFAULT_MANIFEST_PATH = Path("tests/fixtures/generated/manifest.csv")
+DEFAULT_LANDSCAPE_THRESHOLD = 0.25
 STATIC_INDEX_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 
 
@@ -72,6 +74,29 @@ def _find_case_row(case_id: str) -> pd.Series:
     return matched.iloc[0]
 
 
+def _default_threshold_for_mode(mode: TrackMode, config: ModelConfig | None) -> float:
+    if mode == "landscape":
+        return DEFAULT_LANDSCAPE_THRESHOLD
+    return config.threshold if config is not None else 0.5
+
+
+def _load_optional_scl_mask(
+    after_path: Path, expected_shape: tuple[int, int]
+) -> np.ndarray | None:
+    """Load Sentinel-2 SCL mask located next to after_path if present and shape matches."""
+    candidates = (
+        after_path.with_name(f"{after_path.stem}_scl{after_path.suffix}"),
+        after_path.parent / "after_scl.tif",
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            with rasterio.open(candidate) as src:
+                scl = src.read(1)
+            if scl.shape == expected_shape:
+                return scl
+    return None
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     if not STATIC_INDEX_PATH.exists():
@@ -82,11 +107,17 @@ def index() -> HTMLResponse:
 @app.get("/health")
 def health() -> dict[str, Any]:
     config = load_runtime_model_config()
+    buildings_thr = _default_threshold_for_mode("buildings", config)
+    landscape_thr = _default_threshold_for_mode("landscape", config)
     return {
         "status": "ok",
         "service": "sat-change-monitor",
         "model_backend": detect_model_backend(config),
-        "default_threshold": config.threshold if config is not None else 0.5,
+        "default_threshold": buildings_thr,
+        "default_thresholds": {
+            "buildings": buildings_thr,
+            "landscape": landscape_thr,
+        },
     }
 
 
@@ -146,7 +177,12 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
     threshold = (
         req.threshold
         if req.threshold is not None
-        else (config.threshold if config is not None else 0.5)
+        else _default_threshold_for_mode(mode, config)
+    )
+    scl_mask = (
+        _load_optional_scl_mask(after_path, (after_arr.shape[1], after_arr.shape[2]))
+        if mode == "landscape"
+        else None
     )
     prob_mask = predict_scene(before_arr, after_arr, mode=mode, config=config)
     geojson, report = analyze_change(
@@ -157,6 +193,7 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
         mode=mode,
         threshold=threshold,
         cloud_pct=float(row["cloud_pct"]),
+        scl_mask=scl_mask,
     )
     return {
         "report": report.model_dump(),
