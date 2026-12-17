@@ -42,24 +42,14 @@ def _morph_clean(binary: np.ndarray) -> np.ndarray:
     if not np.any(mask):
         return mask
 
-    try:
-        from scipy.ndimage import binary_closing, binary_opening
-
-        structure = np.ones((3, 3), dtype=bool)
-        cleaned = binary_opening(mask.astype(bool), structure=structure)
-        cleaned = binary_closing(cleaned, structure=structure)
-        if not np.any(cleaned) and np.count_nonzero(mask) >= 4:
-            return mask
-        return cleaned.astype(np.uint8)
-    except ImportError:
-        h, w = mask.shape
-        if h < 3 or w < 3:
-            return mask
-        padded = np.pad(mask, 1, mode="constant", constant_values=0)
-        neighbors = (
-            padded[:-2, 1:-1] + padded[2:, 1:-1] + padded[1:-1, :-2] + padded[1:-1, 2:]
-        )
-        return np.where((mask == 1) & (neighbors >= 1), 1, 0).astype(np.uint8)
+    h, w = mask.shape
+    if h < 3 or w < 3:
+        return mask
+    padded = np.pad(mask, 1, mode="constant", constant_values=0)
+    neighbors = (
+        padded[:-2, 1:-1] + padded[2:, 1:-1] + padded[1:-1, :-2] + padded[1:-1, 2:]
+    )
+    return np.where((mask == 1) & (neighbors >= 1), 1, 0).astype(np.uint8)
 
 
 def _scl_invalid_mask(

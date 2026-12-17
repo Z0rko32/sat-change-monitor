@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 import numpy as np
 import rasterio
+import yaml
 from pyproj import Transformer
 from rasterio.enums import Resampling
 from rasterio.transform import from_bounds
@@ -59,10 +60,6 @@ def load_fetch_params(params_path: str | Path = "params.yaml") -> dict[str, Any]
     }
     path = Path(params_path)
     if not path.exists():
-        return defaults
-    try:
-        import yaml  # type: ignore[import-untyped]
-    except ImportError:
         return defaults
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     fetch_cfg = data.get("fetch", {})

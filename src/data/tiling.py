@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import rasterio
+import yaml
 from rasterio.transform import Affine, from_origin
 from rasterio.windows import Window
 from rasterio.windows import transform as window_transform
@@ -73,10 +74,6 @@ def load_tiling_params(params_path: str | Path = "params.yaml") -> dict[str, Any
     }
     path = Path(params_path)
     if not path.exists():
-        return defaults
-    try:
-        import yaml  # type: ignore[import-untyped]
-    except ImportError:
         return defaults
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     cfg = data.get("tiling", {})
