@@ -66,10 +66,10 @@ sat-change-monitor/
 
 ## Запуск в Docker и требования к ресурсам
 
-При сборке Docker веса `models/best.pt` автоматически скачиваются из [Release `v0.3-weights`](https://github.com/Z0rko32/sat-change-monitor/releases/tag/v0.3-weights) (97.9 МБ), если отсутствуют локально.
+Чтобы загрузить образ из реестра и запустить его на локальной машине, выполните:
 
 ```bash
-docker compose up --build
+docker compose up
 ```
 
 Сервис будет доступен на `http://localhost:8000`, проверка состояния: `GET /health` (настроен `HEALTHCHECK` внутри `Dockerfile`).
@@ -85,20 +85,27 @@ docker compose up --build
 
 Лёгкое окружение для тестов и линтинга (без PyTorch):
 
-```powershell
+```bash
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+source .venv/bin/activate
 pip install -e ".[dev]"
 ruff check .
 ruff format --check .
 pytest -v
 ```
 
-Запуск веб-демо локально (из ML-окружения с PyTorch и `segmentation-models-pytorch`):
+Запуск веб-демо локально (с PyTorch):
 
-```powershell
-$env:SAT_MANIFEST_PATH="demo_cases/manifest.csv"
-.\.venv-ml\Scripts\uvicorn.exe src.api.app:app --port 8000
+```bash
+pip install -e ".[serve]" # add --extra-index-url https://download.pytorch.org/whl/cpu for cpu version of PyTorch
+uvicorn src.api.app:app --port 8000
+```
+
+Воспроизведение модели:
+
+```bash
+pip install -e ".[pipeline]" # add --extra-index-url https://download.pytorch.org/whl/cpu for cpu version of PyTorch
+dvc repro
 ```
 
 ---
