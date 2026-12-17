@@ -1,9 +1,8 @@
 name: Build and Push Docker Image
 
 on:
-  push:
-    tags:
-      - "v*-weights"
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -15,6 +14,7 @@ env:
 
 jobs:
   build-and-push:
+    if: endsWith(github.event.release.tag_name, '-weights')
     runs-on: ubuntu-latest
 
     steps:
@@ -36,9 +36,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            - type=ref,event=tag
-            - type=raw,value=latest
+          tags: type=ref,event=tag
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
@@ -47,6 +45,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: WEIGHTS_URL=${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/best.pt
+          build-args: WEIGHTS_URL=${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/best.pt
           cache-from: type=gha
           cache-to: type=gha,mode=max
