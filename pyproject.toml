@@ -3,41 +3,33 @@ name = "sat-change-monitor"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    # Core data & validation
-    "numpy>=1.26,<3.0",
-    "pandas>=2.1,<3.0",
-    "pydantic>=2.6,<3.0",
-
-    # Geospatial (GeoTIFF, CRS, UTM area, vectorization)
-    "rasterio>=1.3.10,<2.0",
-    "shapely>=2.0,<3.0",
-    "pyproj>=3.6,<4.0",
-
-    # ML utilities (StratifiedGroupKFold for leak-free splits)
-    "scikit-learn>=1.4,<2.0",
-
-    # API & Web service
-    "fastapi>=0.111,<1.0",
-    "httpx>=0.27,<1.0",
-    "python-multipart>=0.0.9",
-    "uvicorn[standard]>=0.30,<1.0",
+    "pyyaml>=6.0,<7.0",
+    "pandas>=2.2,<3.0",
+    "rasterio>=1.4,<2.0",
+    "shapely>=2.1,<3.0",
+    "pyproj>=3.7,<4.0",
+    "fastapi>=0.115,<1.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
-# Optional data ingestion & DVC dependencies for feat/data-tiling (not required for lightweight CI)
-data = [
-    "dvc>=3.50,<4.0",
-    "pillow>=10.0,<12.0",
-    "pyarrow>=15.0,<25.0",
-    "pyyaml>=6.0,<7.0",
+serve = [
+    "uvicorn[standard]>=0.34,<1.0",
+    "segmentation-models-pytorch>=0.6,<0.7",
 ]
-# Optional ML/training dependencies for feat/cv-model (not required for lightweight CI)
-# Install PyTorch with CUDA separately if needed:
-#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
-ml = [
-    "matplotlib>=3.8,<4.0",
-    "mlflow>=2.14,<3.0",
-    "scikit-learn>=1.4,<2.0",
-    "segmentation-models-pytorch>=0.3.3",
+
+pipeline = [
+    "dvc>=3.55,<4.0",
+    "httpx>=0.28,<1.0",
+    "pyarrow>=18.0,<21.0",
+    "pillow>=11.0,<12.0",
+    "scikit-learn>=1.6,<2.0",
+    "mlflow>=2.20,<3.0",
+    "segmentation-models-pytorch>=0.6,<0.7",
+]
+
+dev = [
+    "pytest",
+    "ruff",
+    "httpx>=0.28,<1.0",
+    "scikit-learn>=1.6,<2.0",
 ]

@@ -10,14 +10,13 @@ RUN npm run build
 # Stage 2: Install Python dependencies
 FROM python:3.11-slim AS python-builder
 
-ENV PIP_NO_CACHE_DIR=1
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_ROOT_USER_ACTION=ignore
 
 WORKDIR /app
 
 COPY pyproject.toml .
-RUN pip install --upgrade pip \
-    && pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision \
-    && pip install . "segmentation-models-pytorch>=0.3.3"
+RUN pip install --upgrade pip && pip install ".[serve]" --extra-index-url https://download.pytorch.org/whl/cpu
 
 # Stage 3: Final runtime image
 FROM python:3.11-slim AS runtime

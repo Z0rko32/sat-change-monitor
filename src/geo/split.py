@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import warnings
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import rasterio
+import yaml
 from sklearn.model_selection import StratifiedGroupKFold
 
-from src.contracts import validate_manifest_df, validate_split_df
+from src.contracts import validate_manifest_df, validate_split_csv, validate_split_df
 
 ACTIVE_SPLITS = ("train", "val", "test")
 TARGET_RATIOS = {"train": 0.70, "val": 0.15, "test": 0.15}
@@ -230,9 +232,6 @@ def _assign_splits(
     seed_search: int,
 ) -> tuple[dict[str, str], dict[str, Any]]:
     """StratifiedGroupKFold with adaptive fold count and seed search (~70/15/15)."""
-
-    import warnings
-
     uniq = np.unique(groups)
     k = min(20, len(uniq))
     if k < 3:
@@ -487,7 +486,6 @@ def run_split(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     split_df.to_csv(out_path, index=False)
-    from src.contracts import validate_split_csv
 
     validate_split_csv(out_path)
     report = build_split_report(split_df, df, meta, issues)
@@ -520,10 +518,6 @@ def load_split_params(params_path: str | Path = "params.yaml") -> dict[str, Any]
     }
     path = Path(params_path)
     if not path.exists():
-        return defaults
-    try:
-        import yaml  # type: ignore[import-untyped]
-    except ImportError:
         return defaults
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     cfg = data.get("split", {})
